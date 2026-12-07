@@ -346,7 +346,52 @@ class App:
             info["drivers"] = self.fl.driver_problems()      # 有插板子但驅動沒裝好（裝置管理員 code 28）
         return info
 
-    def start_flash(self, src, port, erase, data=None, fname=""):
+    def try_ota(self, f, plan, ver):
+        """顯示器現在連得上（WiFi 或 USB）而且支援 OTA：把程式部分用 OTA 傳過去。回傳 True = 更新好了"""
+        try:
+            code, _, resp = self.device("GET", "/api/state", None, None)
+            s = json.loads(resp.decode("utf-8", "replace")) if code == 200 else {}
+        except Exception:
+            s = {}
+        if not s:
+            f.say("顯示器現在沒有連上：改用 USB 線完整燒錄")
+            return False
+        if not s.get("ota"):
+            f.say("顯示器目前的分割表沒有 OTA 空間：改用 USB 線完整燒錄（之後就能 OTA 了）")
+            return False
+        app = next(b for off, b, name in plan if name == "程式")
+        how = "WiFi" if self.cm.STATUS.get("wifi") else "USB 線"
+        f.st.update(state="ota", pct=0, msg=f"用 OTA 更新（{how}，不用進燒錄模式）…")
+        f.say(f"顯示器目前 {s.get('ver') or '?'}，用 OTA 傳 {ver or ''} 的程式（{len(app) // 1024} KB，經 {how}）")
+        bd = "----claudemeter"
+        body = (f"--{bd}\r\nContent-Disposition: form-data; name=\"fw\"; filename=\"claude_meter_{ver or 'fw'}.bin\"\r\n"
+                f"Content-Type: application/octet-stream\r\n\r\n").encode() + app + f"\r\n--{bd}--\r\n".encode()
+        stop = threading.Event()
+
+        def watch():                                     # 把傳送進度搬到燒錄卡片上
+            while not stop.wait(0.5):
+                g = self.progress
+                if g.get("total"):
+                    f.st["pct"] = min(99, int(g["done"] * 100 / g["total"]))
+                    f.st["msg"] = f"OTA 傳送中 {f.st['pct']}%" + ("（USB 比較慢，大約 2～3 分鐘）" if g.get("usb") else "")
+        threading.Thread(target=watch, daemon=True).start()
+        try:
+            code, _, resp = self.device("POST", f"/update?size={len(app)}", body, f"multipart/form-data; boundary={bd}")
+        finally:
+            stop.set()
+        try:
+            j = json.loads(resp.decode("utf-8", "replace"))
+        except ValueError:
+            j = {}
+        if code == 200 and j.get("ok"):
+            f.st.update(state="done", pct=100, msg="更新完成（OTA）！顯示器正在重新開機，大約 10 秒。")
+            f.say("OTA 完成")
+            return True
+        f.say("OTA 沒成功（" + (j.get("err") or f"錯誤 {code}") + "）：改用 USB 線完整燒錄")
+        f.st.update(state="flashing", pct=0)
+        return False
+
+    def start_flash(self, src, port, erase, data=None, fname="", mode="auto"):
         fl = self.fl
 
         def get_plan(f):
@@ -413,7 +458,8 @@ class App:
             hold = getattr(self.cm, "USB_HOLD", None)
             if hold is not None:
                 threading.Timer(1.5, hold.clear).start()   # 等 ESP32 重開機一下再連回去
-        return self.flasher.flash(pick_port, get_plan, erase_all=erase, on_done=done)
+        ota = self.try_ota if (mode == "auto" and not erase) else None   # 要全部清除，或指定用 USB：直接燒
+        return self.flasher.flash(pick_port, get_plan, erase_all=erase, on_done=done, try_ota=ota)
 
     # ---- 編譯 → 存 .bin 和原始碼 → （要的話）直接用 OTA 更新 ----
     def start_build(self, flash):
@@ -689,7 +735,8 @@ def make_handler(app):
                     src = q.get("src", "bundled")
                     if src == "file" and not body:
                         return self.j({"ok": 0, "err": "沒有收到檔案"})
-                    ok = app.start_flash(src, q.get("port", "auto"), q.get("erase") == "1", body, q.get("name", ""))
+                    ok = app.start_flash(src, q.get("port", "auto"), q.get("erase") == "1", body, q.get("name", ""),
+                                         q.get("mode", "auto"))
                     return self.j({"ok": int(ok), "err": "" if ok else "已經在燒錄了"})
                 f = dict(app.flasher.st)
                 f["tail"] = f.pop("lines")[-8:]

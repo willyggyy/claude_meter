@@ -74,16 +74,16 @@ details.dev{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}det
 <div class="prog" id="fwProg" style="display:none"><i></i></div>
 <div id="fwTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></details></div>
 
-<div class="card" id="flashCard" style="display:none"><h2>第一次燒錄（USB 線）</h2>
-<p class="note">新的 ESP32 還沒有韌體，或 OTA 更新不了的時候用這個：插上 USB 線、按「開始燒錄」就好，<b>不用裝 Arduino IDE</b>。燒過一次之後，更新用最下面的「韌體更新」（不用插線）。</p>
+<div class="card" id="flashCard" style="display:none"><h2>更新韌體</h2>
+<p class="note">第一次燒錄、之後的更新都用這裡，<b>不用裝 Arduino IDE</b>。App 會自己選方法：顯示器連得上（WiFi 或 USB）就用 <b>OTA</b> 直接更新；新的板子、舊的分割表、或 OTA 不成功，就改用 <b>USB 線完整燒錄</b>。兩種 .bin（_full 或只有程式的）都可以選。</p>
 <div class="row"><label style="flex:0 0 auto">序列埠</label><select id="flPort"><option value="auto">偵測中…</option></select><button class="btn small" id="flRescan" type="button">重新偵測</button></div>
 <div id="flDrv" class="note warn" style="display:none"></div>
 <div class="row"><label>韌體來源</label></div>
 <div class="seg" id="flSrc"><button data-s="bundled" type="button">內附<span id="flBver"></span></button><button data-s="github" type="button">GitHub 最新版<span id="flGver"></span></button><button data-s="file" type="button">選擇檔案…</button></div>
 <p class="note" id="flSrcNote"></p>
 <input type="file" id="flFile" accept=".bin" style="display:none">
-<div class="chk" style="margin:8px 0"><label><input type="checkbox" id="flErase">全部清除再燒（WiFi、設定、自訂 GIF 都會清掉；燒完怪怪的才勾）</label></div>
-<button class="btn main" id="flGo" type="button">⚡ 開始燒錄</button>
+<div class="chk" style="margin:8px 0"><label><input type="checkbox" id="flUsb">一律用 USB 線完整燒錄</label><label><input type="checkbox" id="flErase">全部清除再燒（WiFi、設定、自訂 GIF 都會清掉；燒完怪怪的才勾）</label></div>
+<button class="btn main" id="flGo" type="button">⚡ 更新韌體</button>
 <div class="prog" id="flProg" style="display:none"><i></i></div>
 <p class="note" id="flMsg"></p>
 <div id="flTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></div>
@@ -153,7 +153,7 @@ details.dev{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}det
 <button class="btn main" id="savewifi">儲存並連線</button>
 <p class="note" id="wifimsg"></p></div>
 
-<div class="card"><h2>韌體更新（不用插線）</h2>
+<div class="card" id="otaCard"><h2>韌體更新（不用插線）</h2>
 <p class="note">選 GitHub Releases 下載的 <b>claude_meter_vX.bin</b>（不是 _full.bin），或 App 編譯輸出在 firmware 資料夾的同名檔案。用 Arduino IDE 的話：<b>草稿碼 → 匯出已編譯的二進位檔</b>，選 build 資料夾裡的 <b>claude_meter.ino.bin</b>。不要選 bootloader、partitions、merged、_full 那幾個。</p>
 <p class="note warn" id="otaWarn" style="display:none">目前的 Partition Scheme 沒有更新用的空間：先用 USB 燒一次，Tools → Partition Scheme 選「Default 4MB with spiffs」。</p>
 <input type="file" id="otaFile" accept=".bin" style="display:none">
@@ -699,7 +699,7 @@ async function appTick(){
   $('#fwBuild').addEventListener('click',()=>fwGo(true));
   $('#fwOnly').addEventListener('click',()=>fwGo(false));
   // 第一次燒錄（USB）
-  $('#flashCard').style.display='';
+  $('#flashCard').style.display='';$('#otaCard').style.display='none';   // App 裡只留一個入口
   let flSrc='',flFileObj=null,flT=null,flBund=null,flRel=null;
   const flNote=()=>{const n=$('#flSrcNote');
     if(flSrc==='bundled')n.textContent=flBund?'用這個 App 裡面附的韌體 '+flBund.ver+(flBund.ver===j.ver?'（跟 App 同一版）。':'（App 是 '+j.ver+'，版本不一樣：可以改用 GitHub 最新版）。'):'這個 App 沒有內附韌體，改選 GitHub 最新版或自己選檔案。';
@@ -727,13 +727,13 @@ async function appTick(){
   async function flPoll(){
     try{const f=await api('/app/flash');
       if(!flBund&&f.bundled){flBund=f.bundled;$('#flBver').textContent=' '+f.bundled.ver;if(!flSrc)setSrc('bundled')}
-      const run=['prepare','download','flashing'].includes(f.state);
+      const run=['prepare','download','ota','flashing'].includes(f.state);
       $('#flGo').disabled=run;$('#flRescan').disabled=run;
       $('#flMsg').textContent=f.msg||'';$('#flMsg').className='note'+(f.state==='error'?' err':'');
       $('#flTail').textContent=f.state==='error'?(f.tail||[]).join('\n'):'';
       const pr=$('#flProg');pr.style.display=run||f.state==='done'?'':'none';pr.firstChild.style.width=(f.pct||0)+'%';
       if(run)flT=setTimeout(flPoll,600);
-      else if(flT){busy=Math.max(0,busy-1);flT=null;if(f.state==='done'){toast('燒錄完成！');setTimeout(flPorts,4000)}}
+      else if(flT){busy=Math.max(0,busy-1);flT=null;if(f.state==='done'){toast(f.msg||'更新完成！');setTimeout(flPorts,4000)}}
     }catch(e){if(flT)flT=setTimeout(flPoll,1500)}}
   $('#flRescan').addEventListener('click',flPorts);
   $('#flGo').addEventListener('click',async()=>{
@@ -741,8 +741,9 @@ async function appTick(){
     if(flSrc==='file'&&!flFileObj){$('#flFile').click();return}
     if(flSrc==='bundled'&&!flBund){toast('這個 App 沒有內附韌體');return}
     const er=$('#flErase').checked;
-    if(!confirm('要用 USB 把韌體燒進顯示器嗎？'+(er?'\n（會全部清除：WiFi、設定、自訂 GIF）':'\n（WiFi、設定、自訂 GIF 會保留）')+'\n燒錄大約 30～60 秒，過程中不要拔線。'))return;
-    const q='/app/flash?src='+flSrc+'&port='+encodeURIComponent($('#flPort').value)+'&erase='+(er?1:0)+(flSrc==='file'?'&name='+encodeURIComponent(flFileObj.name):'');
+    const us=$('#flUsb').checked||er;
+    if(!confirm('要更新顯示器的韌體嗎？'+(us?'\n方法：USB 線完整燒錄':'\n方法：能用 OTA 就用 OTA，不行再用 USB 線完整燒錄')+(er?'\n（會全部清除：WiFi、設定、自訂 GIF）':'\n（WiFi、設定、自訂 GIF 會保留）')+'\n大約 30 秒～3 分鐘，過程中不要拔線。'))return;
+    const q='/app/flash?src='+flSrc+'&mode='+(us?'usb':'auto')+'&port='+encodeURIComponent($('#flPort').value)+'&erase='+(er?1:0)+(flSrc==='file'?'&name='+encodeURIComponent(flFileObj.name):'');
     try{const r=await (await fetch(q,{method:'POST',body:flSrc==='file'?flFileObj:undefined})).json();
       if(!r.ok){toast(r.err||'沒辦法開始');return}}catch(e){toast('沒辦法開始');return}
     busy++;flT=1;flPoll()});

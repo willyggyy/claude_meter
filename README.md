@@ -11,11 +11,21 @@
 1. **照接線表接好**（見下面），用 USB 線把 ESP32 插到電腦。
 2. 到 [Releases](../../releases) 下載 **ClaudeMeter.exe**，雙擊打開。
    第一次開啟如果 Windows 跳出「已保護您的電腦」，按「其他資訊」→「仍要執行」。
-3. 在 App 視窗裡找到 **「第一次燒錄（USB 線）」**：
+3. 在 App 視窗裡找到 **「更新韌體」**：
    - 序列埠選「自動」（會自己找 CP2102 / CH340 的板子）
-   - 韌體來源選「內附」（跟 App 同一版）或「GitHub 最新版」
-   - 按 **⚡ 開始燒錄**，大約 30～60 秒
-4. 燒完顯示器會自己重開機，之後就會開始顯示用量。以後的更新用設定頁最下面的「韌體更新」，**不用再插線燒**（OTA）。
+   - 韌體來源選「內附」（跟 App 同一版）、「GitHub 最新版」，或自己選 .bin（_full 或只有程式的都可以）
+   - 按 **⚡ 更新韌體**
+4. 燒完顯示器會自己重開機，之後就會開始顯示用量。以後要更新也是按同一顆按鈕。
+
+### 一顆按鈕，App 自己選方法
+
+| 狀況 | App 用的方法 |
+|---|---|
+| 顯示器連得上（WiFi 或 USB），分割表有 OTA 空間 | **OTA**：只傳程式部分，不用進燒錄模式，WiFi 連著連線都不用插 |
+| 新的板子、舊的分割表（例如 Huge APP）、顯示器沒回應，或 OTA 失敗 | **USB 線完整燒錄**（bootloader＋分割表＋程式，用打包在 App 裡的 esptool） |
+| 勾「一律用 USB 線完整燒錄」或「全部清除再燒」 | 直接 USB 完整燒錄 |
+
+選 _full.bin 也能走 OTA（App 會從裡面取出程式部分）。顯示器自己的網頁（瀏覽器開 claude-meter.local）因為沒辦法碰 USB，還是只有 OTA 上傳。
 
 ### 偵測不到板子？
 
@@ -65,9 +75,9 @@ web_page.h              設定網頁（跟 pc/settings_page.html 內容相同）
 fox_sprites.h / fonts_gen.h   內建小橘狐、字型
 firmware_config/User_Setup.h  TFT_eSPI 的腳位設定（自己編譯才需要）
 pc/
-  claude_meter_app.pyw  App：系統匣、設定視窗、本機伺服器、OTA、第一次燒錄
+  claude_meter_app.pyw  App：系統匣、設定視窗、本機伺服器、更新韌體（OTA／USB 自動選）
   claude_meter.py       背景程式：讀用量、USB / WiFi 連線
-  flasher.py            第一次燒錄（esptool）：找序列埠、檢查驅動、組合完整韌體、下載 Releases
+  flasher.py            更新韌體：先試 OTA，不行用 esptool USB 完整燒錄；找序列埠、檢查驅動、組合完整韌體、下載 Releases
   settings_page.html    App 裡的設定頁
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）
 tests/                  用假的 ESP32 測燒錄流程
@@ -78,12 +88,12 @@ tests/                  用假的 ESP32 測燒錄流程
 
 | 檔名 | 用途 |
 |---|---|
-| `claude_meter_vX.bin` | 只有程式，給 **OTA 更新**（設定頁「韌體更新」） |
-| `claude_meter_vX_full.bin` | 完整韌體（bootloader @0x1000＋分割表 @0x8000＋程式 @0x10000，從位址 0 開始的合併檔），給 **第一次燒錄**。也可以用其他工具燒：`esptool --chip esp32 write-flash 0x0 claude_meter_vX_full.bin`（這樣會連設定一起清掉） |
+| `claude_meter_vX.bin` | 只有程式，給 **OTA 更新**（顯示器網頁的「韌體更新」；App 的「更新韌體」兩種都收） |
+| `claude_meter_vX_full.bin` | 完整韌體（bootloader @0x1000＋分割表 @0x8000＋程式 @0x10000，從位址 0 開始的合併檔），給 **USB 完整燒錄**。也可以用其他工具燒：`esptool --chip esp32 write-flash 0x0 claude_meter_vX_full.bin`（這樣會連設定一起清掉） |
 
 分割表固定用 **Default 4MB with spiffs**（1.2 MB APP ×2 有 OTA、1.5 MB 給自訂 GIF）。
 
-App 的「第一次燒錄」寫入 bootloader、分割表、程式，並把 otadata 清成 0xFF（開機從第一個程式分割區啟動，就算之前 OTA 過也一樣），NVS（設定）不動。
+App 用 USB 完整燒錄時寫入 bootloader、分割表、程式，並把 otadata 清成 0xFF（開機從第一個程式分割區啟動，就算之前 OTA 過也一樣），NVS（設定）不動。
 
 ### 自己編譯韌體
 

@@ -260,36 +260,40 @@ def explain(err):
 
 
 class Flasher:
-    """背景燒錄：state = idle / prepare / download / flashing / done / error"""
+    """背景燒錄：state = idle / prepare / download / ota / flashing / done / error"""
 
     def __init__(self):
         self.lock = threading.Lock()
         self.st = {"state": "idle", "msg": "", "pct": 0, "lines": [], "ver": "", "port": ""}
 
     def busy(self):
-        return self.st["state"] in ("prepare", "download", "flashing")
+        return self.st["state"] in ("prepare", "download", "ota", "flashing")
 
     def say(self, t):
         self.st["lines"].append(t)
         del self.st["lines"][:-200]
         print(f"[燒錄] {t}")
 
-    def flash(self, port, plan, erase_all=False, baud=460800, before="default-reset", on_done=None):
+    def flash(self, port, plan, erase_all=False, baud=460800, before="default-reset", on_done=None, try_ota=None):
         """plan = plan_images(...) 的結果，或是在背景執行緒裡才呼叫的函式（可以先下載）：fn(flasher) -> (plan, 版本)
         port = 函式也可以（燒錄前一刻才決定用哪個埠）；回傳 True 表示開始了"""
         if not self.lock.acquire(blocking=False):
             return False
         self.st.update(state="prepare", msg="準備中…", pct=0, port="", lines=[], ver="")
-        threading.Thread(target=self._run, args=(port, plan, erase_all, baud, before, on_done), daemon=True).start()
+        threading.Thread(target=self._run, args=(port, plan, erase_all, baud, before, on_done, try_ota), daemon=True).start()
         return True
 
-    def _run(self, port, plan, erase_all, baud, before, on_done):
+    def _run(self, port, plan, erase_all, baud, before, on_done, try_ota=None):
         import tempfile
         st = self.st
         tmp = None
         try:
             if callable(plan):
                 plan, st["ver"] = plan(self)
+            # 先試 OTA（顯示器連得上、分割表有 OTA 空間）：成功就不用動 USB；不行再用 USB 完整燒錄
+            if try_ota and try_ota(self, plan, st["ver"]):
+                self.lock.release()
+                return
             if callable(port):
                 port = port()
             st.update(state="flashing", msg=f"連接 {port}…", pct=0, port=port)
