@@ -7,6 +7,8 @@ import pcstats as P  # noqa: E402
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # Windows 主控台預設 cp1252，印中文會出錯
     assert P.build_stats_line({}) == ""
     line = P.build_stats_line(P.demo_stats(0))
     assert line.startswith("S ") and line.endswith("\n") and len(line) < 200, line
