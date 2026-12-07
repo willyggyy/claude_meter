@@ -1,0 +1,110 @@
+# 自動編譯：韌體（.bin / _full.bin）＋ Windows 的 ClaudeMeter.exe（內附同一版韌體）
+#  * 每次 push / PR：編譯並跑測試，產物在 Actions 頁面的 Artifacts 可以下載
+#  * 推 v 開頭的 tag（例如 v1.18）：另外建立 GitHub Release，App 的「GitHub 最新版」就是從這裡下載
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: 安裝 esp32 套件 2.0.17 和 TFT_eSPI
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@2.0.17 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "TFT_eSPI@2.5.43"
+          cp firmware_config/User_Setup.h "$HOME/Arduino/libraries/TFT_eSPI/User_Setup.h"
+      - name: 編譯
+        run: arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=default --output-dir out .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 產生 _full.bin、檢查版本號
+        run: |
+          pip install esptool==5.7.0 pyserial
+          VER=$(grep -oP '#define FW_VERSION "\K[^"]+' meter.cpp)
+          APPVER=$(grep -oP '^VERSION = "\K[^"]+' pc/claude_meter_app.pyw)
+          test "$VER" = "$APPVER" || { echo "韌體 $VER 和 App $APPVER 版本號不一樣"; exit 1; }
+          mkdir -p dist
+          cp out/claude_meter.ino.bin "dist/claude_meter_${VER}.bin"
+          python pc/flasher.py --merge out/claude_meter.ino.bin out/claude_meter.ino.bootloader.bin out/claude_meter.ino.partitions.bin "dist/claude_meter_${VER}_full.bin"
+          python -c "import sys; sys.path.insert(0,'pc'); import flasher as F; d=open('dist/claude_meter_${VER}_full.bin','rb').read(); v=F.fw_version(d); print('版本標記', v); assert v=='${VER}'"
+          ls -l dist
+      - name: 用假的 ESP32 測第一次燒錄
+        run: python tests/test_flasher.py out/claude_meter.ino.bin out/claude_meter.ino.bootloader.bin out/claude_meter.ino.partitions.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: dist/*.bin
+
+  app:
+    needs: firmware
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: firmware
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝套件
+        run: python -m pip install --upgrade pyinstaller pystray pillow pyserial pywebview esptool==5.7.0
+      - name: 打包 ClaudeMeter.exe（跟 build_app.bat 一樣的步驟）
+        run: |
+          python claude_meter_app.pyw --make-icon
+          python flasher.py --bundle .. firmware_bundle
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name ClaudeMeter --icon claude_meter.ico --hidden-import pystray._win32 --collect-data esptool --collect-submodules esptool --collect-submodules serial --add-data "settings_page.html;." --add-data "firmware_bundle;firmware" --log-level WARN claude_meter_app.pyw
+      - name: 檢查 exe 裡的燒錄工具
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath dist\ClaudeMeter.exe -ArgumentList "--selftest"
+          $r = Get-Content dist\flash_selftest.txt
+          Write-Host $r
+          if (-not $r.StartsWith("OK")) { exit 1 }
+      - name: 檢查 exe 能啟動（本機伺服器有回應、內附韌體版本正確）
+        shell: pwsh
+        run: |
+          $p = Start-Process -PassThru -FilePath dist\ClaudeMeter.exe -ArgumentList "--headless"
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep 1
+            try { $s = Invoke-RestMethod http://127.0.0.1:47812/app/status; $f = Invoke-RestMethod http://127.0.0.1:47812/app/flash; $ok = $true; break } catch {}
+          }
+          Stop-Process $p -Force
+          if (-not $ok) { Write-Host "exe 沒有回應"; exit 1 }
+          Write-Host "App $($s.ver)，內附韌體 $($f.bundled.ver)"
+          if ($f.bundled.ver -ne $s.ver) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeMeter-exe
+          path: pc/dist/ClaudeMeter.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [firmware, app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: rel
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: rel/*
+          generate_release_notes: true

@@ -55,6 +55,8 @@ input[type=text],input[type=password]{width:100%}
 .prog{height:10px;background:#1f242c;border-radius:6px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
 #appLog{background:#07090b;border-radius:10px;padding:8px 10px;font:12px/1.45 Consolas,"DejaVu Sans Mono",monospace;color:#c9ced6;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
 .applink{font-size:13px;color:var(--mute)}
+details.dev{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}details.dev summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
+#flPort{flex:1;min-width:0}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222a33;padding:8px 14px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;max-width:90%}
 </style></head><body>
 <header>用量顯示器設定</header>
@@ -64,12 +66,27 @@ input[type=text],input[type=password]{width:100%}
 <div class="seg" style="margin-top:10px"><button class="btn" id="appPoll" type="button">立即更新用量</button><button class="btn" id="appLogin" type="button">登入 Claude</button><button class="btn" id="appFolder" type="button">打開資料夾</button></div>
 <div class="row"><label>使用中多久更新用量（閒著時 5 分鐘一次）</label><b id="v_ufast"></b></div><input type="range" min="30" max="300" step="10" id="ufast">
 <div class="row"><label>開機自動啟動</label></div><div class="seg" id="autoSeg"><button data-a="1">開</button><button data-a="0">關</button></div>
-<div class="row"><label>韌體（不用開 Arduino IDE）</label></div>
+<div class="row"><label>記錄</label><span class="applink" id="appLink"></span></div><div id="appLog"></div>
+<details class="dev" id="devOpt"><summary>開發者選項（改程式的人才需要）</summary>
+<div class="row"><label>從原始碼編譯韌體</label></div>
 <div class="seg"><button class="btn" id="fwBuild" type="button">🔧 編譯並更新韌體</button><button class="btn" id="fwOnly" type="button">只輸出 .bin</button></div>
-<p class="note" id="fwMsg">用你電腦上 Arduino IDE 內建的編譯器；每次都會在 claude_meter\firmware 存一份 .bin 和那一版的原始碼。</p>
+<p class="note" id="fwMsg">要先裝 Arduino IDE 2、esp32 套件 2.0.17、TFT_eSPI（改好 User_Setup.h）。每次都會在 claude_meter\firmware 存 .bin、_full.bin（第一次燒錄用）和那一版的原始碼。</p>
 <div class="prog" id="fwProg" style="display:none"><i></i></div>
-<div id="fwTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div>
-<div class="row"><label>記錄</label><span class="applink" id="appLink"></span></div><div id="appLog"></div></div>
+<div id="fwTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></details></div>
+
+<div class="card" id="flashCard" style="display:none"><h2>第一次燒錄（USB 線）</h2>
+<p class="note">新的 ESP32 還沒有韌體，或 OTA 更新不了的時候用這個：插上 USB 線、按「開始燒錄」就好，<b>不用裝 Arduino IDE</b>。燒過一次之後，更新用最下面的「韌體更新」（不用插線）。</p>
+<div class="row"><label style="flex:0 0 auto">序列埠</label><select id="flPort"><option value="auto">偵測中…</option></select><button class="btn small" id="flRescan" type="button">重新偵測</button></div>
+<div id="flDrv" class="note warn" style="display:none"></div>
+<div class="row"><label>韌體來源</label></div>
+<div class="seg" id="flSrc"><button data-s="bundled" type="button">內附<span id="flBver"></span></button><button data-s="github" type="button">GitHub 最新版<span id="flGver"></span></button><button data-s="file" type="button">選擇檔案…</button></div>
+<p class="note" id="flSrcNote"></p>
+<input type="file" id="flFile" accept=".bin" style="display:none">
+<div class="chk" style="margin:8px 0"><label><input type="checkbox" id="flErase">全部清除再燒（WiFi、設定、自訂 GIF 都會清掉；燒完怪怪的才勾）</label></div>
+<button class="btn main" id="flGo" type="button">⚡ 開始燒錄</button>
+<div class="prog" id="flProg" style="display:none"><i></i></div>
+<p class="note" id="flMsg"></p>
+<div id="flTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></div>
 
 <div class="card"><h2>狀態</h2><div class="stat" id="stat">讀取中…</div>
 <div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">📺 即時畫面</button></div>
@@ -137,7 +154,7 @@ input[type=text],input[type=password]{width:100%}
 <p class="note" id="wifimsg"></p></div>
 
 <div class="card"><h2>韌體更新（不用插線）</h2>
-<p class="note">Arduino IDE：<b>草稿碼 → 匯出已編譯的二進位檔</b>（Sketch → Export Compiled Binary），在 claude_meter 資料夾的 <b>build</b> 裡找 <b>claude_meter.ino.bin</b> 選它。不要選 bootloader、partitions、merged 那幾個。</p>
+<p class="note">選 GitHub Releases 下載的 <b>claude_meter_vX.bin</b>（不是 _full.bin），或 App 編譯輸出在 firmware 資料夾的同名檔案。用 Arduino IDE 的話：<b>草稿碼 → 匯出已編譯的二進位檔</b>，選 build 資料夾裡的 <b>claude_meter.ino.bin</b>。不要選 bootloader、partitions、merged、_full 那幾個。</p>
 <p class="note warn" id="otaWarn" style="display:none">目前的 Partition Scheme 沒有更新用的空間：先用 USB 燒一次，Tools → Partition Scheme 選「Default 4MB with spiffs」。</p>
 <input type="file" id="otaFile" accept=".bin" style="display:none">
 <button class="btn main" id="otaBtn">選擇 .bin 並更新</button>
@@ -613,7 +630,7 @@ $('#otaFile').addEventListener('change',async()=>{
   const f=$('#otaFile').files[0];$('#otaFile').value='';if(!f)return;
   const msg=t=>{$('#otaMsg').textContent=t};
   const h=new Uint8Array(await f.slice(0,36).arrayBuffer());
-  if(/bootloader|partitions|merged/i.test(f.name)||f.size<100*1024||h[0]!==0xE9||h[32]!==0x32||h[33]!==0x54||h[34]!==0xCD||h[35]!==0xAB){msg('這個檔案不是韌體：要選 claude_meter.ino.bin');return}
+  if(/bootloader|partitions|merged|_full/i.test(f.name)||f.size<100*1024||h[0]!==0xE9||h[32]!==0x32||h[33]!==0x54||h[34]!==0xCD||h[35]!==0xAB){msg('這個檔案不是 OTA 用的韌體：要選 claude_meter_vX.bin 或 claude_meter.ino.bin（_full.bin 請用 App 的「第一次燒錄」）');return}
   if(!st.ota){msg('目前的 Partition Scheme 不支援網頁更新，先用 USB 燒一次（Default 4MB with spiffs）');return}
   if(!confirm('要用「'+f.name+'」（'+kb(f.size)+'）更新韌體嗎？更新時不要拔電。'))return;
   busy++;$('#otaBtn').disabled=true;$('#otaProg').style.display='';const bar=$('#otaProg i');
@@ -681,6 +698,56 @@ async function appTick(){
   };
   $('#fwBuild').addEventListener('click',()=>fwGo(true));
   $('#fwOnly').addEventListener('click',()=>fwGo(false));
+  // 第一次燒錄（USB）
+  $('#flashCard').style.display='';
+  let flSrc='',flFileObj=null,flT=null,flBund=null,flRel=null;
+  const flNote=()=>{const n=$('#flSrcNote');
+    if(flSrc==='bundled')n.textContent=flBund?'用這個 App 裡面附的韌體 '+flBund.ver+(flBund.ver===j.ver?'（跟 App 同一版）。':'（App 是 '+j.ver+'，版本不一樣：可以改用 GitHub 最新版）。'):'這個 App 沒有內附韌體，改選 GitHub 最新版或自己選檔案。';
+    else if(flSrc==='github')n.textContent=!flRel||flRel.state==='checking'?'查詢 '+((flRel&&flRel.repo)||'GitHub')+' 中…':flRel.state==='ok'?'從 '+flRel.repo+' 下載 '+flRel.name+'（'+flRel.ver+'）。':(flRel.msg||'');
+    else n.textContent=flFileObj?'選了 '+flFileObj.name+'（'+kb(flFileObj.size)+'）。可以選 _full.bin，或只有程式的 claude_meter_vX.bin（會配上內附的 bootloader）。':'選一個 .bin 檔（建議 _full.bin）。';
+    $$('#flSrc button').forEach(b=>b.classList.toggle('on',b.dataset.s===flSrc))};
+  const setSrc=v=>{flSrc=v;flNote()};
+  $$('#flSrc button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.s==='file')$('#flFile').click();else{if(b.dataset.s==='github')flRelLoad(true);setSrc(b.dataset.s)}}));
+  $('#flFile').addEventListener('change',()=>{const f=$('#flFile').files[0];$('#flFile').value='';if(!f)return;flFileObj=f;setSrc('file')});
+  async function flRelLoad(force){try{flRel=await api('/app/flash/release',force?{method:'POST'}:undefined);flNote();
+    if(flRel.state==='checking')setTimeout(()=>flRelLoad(false),1000);
+    $('#flGver').textContent=flRel.state==='ok'?' '+flRel.ver:''}catch(e){}}
+  async function flPorts(){
+    $('#flPort').innerHTML='<option value="auto">偵測中…</option>';
+    try{const r=await api('/app/flash/ports'),ps=r.ports||[],lk=ps.filter(p=>p.likely);
+      $('#flPort').innerHTML=(lk.length?'<option value="auto">自動（'+esc(lk[0].port)+' '+esc(lk[0].chip||lk[0].desc)+'）</option>':'<option value="auto">沒有偵測到 ESP32</option>')+
+        ps.map(p=>'<option value="'+esc(p.port)+'">'+esc(p.port)+'　'+esc(p.desc)+'</option>').join('');
+      const d=$('#flDrv'),dr=r.drivers||[];
+      if(dr.length){d.style.display='';d.innerHTML='偵測到 <b>'+esc(dr[0].name)+'</b>，但是驅動程式沒裝好（裝置管理員錯誤代碼 '+esc(dr[0].code)+'）。<br>① 按「下載驅動」安裝 '+esc(dr[0].chip)+' 驅動 ② 拔掉 USB 線再插回去 ③ 按「重新偵測」。<div class="seg" style="margin-top:6px"><button class="btn small" type="button" data-drv="'+esc(dr[0].chip)+'">下載驅動</button><button class="btn small" type="button" data-dm="1">打開裝置管理員</button></div>'}
+      else if(!lk.length){d.style.display='';d.innerHTML='沒有偵測到 ESP32 的 USB 序列埠：<br>① 確認 USB 線插好，而且是<b>能傳資料的線</b>（有些線只能充電）<br>② 插了還是沒有，多半是沒裝 <b>CP210x 驅動</b>（ESP32 DevKit 常見的 USB 晶片；如果板子上的晶片寫 CH340，就裝 CH340 驅動）<div class="seg" style="margin-top:6px"><button class="btn small" type="button" data-drv="CP210x">下載 CP210x 驅動</button><button class="btn small" type="button" data-drv="CH340">CH340 驅動</button><button class="btn small" type="button" data-dm="1">打開裝置管理員</button></div>'}
+      else d.style.display='none';
+      $$('#flDrv [data-drv]').forEach(b=>b.addEventListener('click',()=>act('driver_'+b.dataset.drv)));
+      $$('#flDrv [data-dm]').forEach(b=>b.addEventListener('click',()=>act('devmgr')));
+    }catch(e){}}
+  async function flPoll(){
+    try{const f=await api('/app/flash');
+      if(!flBund&&f.bundled){flBund=f.bundled;$('#flBver').textContent=' '+f.bundled.ver;if(!flSrc)setSrc('bundled')}
+      const run=['prepare','download','flashing'].includes(f.state);
+      $('#flGo').disabled=run;$('#flRescan').disabled=run;
+      $('#flMsg').textContent=f.msg||'';$('#flMsg').className='note'+(f.state==='error'?' err':'');
+      $('#flTail').textContent=f.state==='error'?(f.tail||[]).join('\n'):'';
+      const pr=$('#flProg');pr.style.display=run||f.state==='done'?'':'none';pr.firstChild.style.width=(f.pct||0)+'%';
+      if(run)flT=setTimeout(flPoll,600);
+      else if(flT){busy=Math.max(0,busy-1);flT=null;if(f.state==='done'){toast('燒錄完成！');setTimeout(flPorts,4000)}}
+    }catch(e){if(flT)flT=setTimeout(flPoll,1500)}}
+  $('#flRescan').addEventListener('click',flPorts);
+  $('#flGo').addEventListener('click',async()=>{
+    if(!flSrc){toast('先選韌體來源');return}
+    if(flSrc==='file'&&!flFileObj){$('#flFile').click();return}
+    if(flSrc==='bundled'&&!flBund){toast('這個 App 沒有內附韌體');return}
+    const er=$('#flErase').checked;
+    if(!confirm('要用 USB 把韌體燒進顯示器嗎？'+(er?'\n（會全部清除：WiFi、設定、自訂 GIF）':'\n（WiFi、設定、自訂 GIF 會保留）')+'\n燒錄大約 30～60 秒，過程中不要拔線。'))return;
+    const q='/app/flash?src='+flSrc+'&port='+encodeURIComponent($('#flPort').value)+'&erase='+(er?1:0)+(flSrc==='file'?'&name='+encodeURIComponent(flFileObj.name):'');
+    try{const r=await (await fetch(q,{method:'POST',body:flSrc==='file'?flFileObj:undefined})).json();
+      if(!r.ok){toast(r.err||'沒辦法開始');return}}catch(e){toast('沒辦法開始');return}
+    busy++;flT=1;flPoll()});
+  flPorts();flRelLoad(false);
+  (async()=>{await flPoll();if(!flSrc)setSrc(flBund?'bundled':'github')})();
   appTick();
 }catch(e){}})();
 }
