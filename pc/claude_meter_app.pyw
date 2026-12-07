@@ -42,7 +42,7 @@ APP_CFG = BASE / "app_settings.json"
 LOG_FILE = BASE / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
-VERSION = "v1.18"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+VERSION = "v1.19"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
 
 # ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
 LOG_LINES, LOG_LOCK = [], threading.Lock()
@@ -879,7 +879,15 @@ def main():
         last = None
         while not quit_ev.wait(3):
             u = cm.STATUS.get("usage")
-            if not (tray[0] and u):
+            if not tray[0]:
+                continue
+            if not u:                         # 太久沒拿到新用量：不要一直顯示舊數字
+                if last != "none":
+                    last = "none"
+                    try:
+                        tray[0].title = "Claude 用量：目前沒有最新資料"
+                    except Exception:
+                        pass
                 continue
             try:
                 tray[0].title = f"Claude 5 小時 {u['u5']:.0f}%　每週 {u['uw']:.0f}%"
