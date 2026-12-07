@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pc"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import leaderboard as L  # noqa: E402
 
 
@@ -88,7 +89,56 @@ def main():
         assert len(items) == 5 and items[-1].startswith("8,") and items[-1].endswith(",1"), items
         a.close(), b.close(), c.close()
     assert L.screen_name("Willy Fan!", "abcdef12") == "Willy_Fan"
-    print("排行榜測試通過")
+    print("排行榜測試通過（同一個網路）")
+    test_internet()
+
+
+def test_internet():
+    """跨網路：兩台不在同一個網路（UDP 互相收不到），透過中繼站找到彼此；一台走 TCP、一台走 WebSocket"""
+    import lb_internet as N
+    from fake_mqtt import FakeBroker
+    # 加解密
+    k = N.derive("302寢")
+    blob = N.seal(k, b'{"x":1}')
+    assert N.open_sealed(k, blob) == b'{"x":1}'
+    assert N.open_sealed(N.derive("別的密語"), blob) is None              # 密語不一樣：解不開
+    assert N.open_sealed(k, blob[:-1] + bytes([blob[-1] ^ 1])) is None   # 被改過：丟掉
+    assert k[2] != N.derive("別的密語")[2] and "302" not in k[2]          # 頻道名稱看不出密語
+
+    br = FakeBroker()
+    orig = N.Relay.__init__
+
+    def init(self, secret, on_message, broker=N.DEFAULT_BROKER, transports=N.TRANSPORTS, log=print, _mode=[]):
+        mode = _mode.pop(0) if _mode else "tcp"
+        orig(self, secret, on_message, broker="127.0.0.1", transports=((mode, br.port),), log=log)
+    init.__defaults__ = (N.DEFAULT_BROKER, N.TRANSPORTS, print, ["tcp", "ws"])
+    N.Relay.__init__ = init
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            a = L.Board(Path(tmp) / "a.json", 47951, log=lambda *x: None)
+            b = L.Board(Path(tmp) / "b.json", 47952, log=lambda *x: None)
+            a.set_cfg({"on": "1", "name": "Home", "group": "好朋友", "net": "1"})
+            b.set_cfg({"on": "1", "name": "Dorm", "group": "好朋友", "net": "1"})
+            assert wait_for(lambda: a.relay.connected and b.relay.connected), (a.net_state(), b.net_state())
+            for _ in range(60):
+                a.last_net = b.last_net = 0
+                a.update({"u5": 20, "uw": 5}, 10, False)
+                b.update({"u5": 60, "uw": 30}, 99, True)
+                if len(a.rows()) == 2 and len(b.rows()) == 2:
+                    break
+                time.sleep(0.1)
+            ra = a.rows()
+            assert [r["name"] for r in ra] == ["Dorm", "Home"] and ra[0]["via"] == "net", ra
+            assert br.published and all(b"Dorm" not in p and b"Home" not in p for _, p in br.published)   # 中繼站看不到內容
+            assert "已連上" in a.status()["net_state"]
+            # 沒有密語不能開跨網路
+            a.set_cfg({"group": ""})
+            assert a.relay is None and "密語" in a.net_state()
+            a.close(), b.close()
+    finally:
+        N.Relay.__init__ = orig
+        br.close()
+    print("排行榜測試通過（跨網路：TCP＋WebSocket）")
 
 
 if __name__ == "__main__":

@@ -76,6 +76,7 @@
 - **群組密語**：填一樣密語的人才看得到彼此（送出去的是雜湊），宿舍網路上的陌生人看不到。
 - 顯示器的字型只有英數字：中文暱稱在 App／網頁照常顯示，螢幕上會變成 `P-編號`。
 - Windows 第一次打開可能跳防火牆視窗：按「允許」（私人網路）。
+- **跨網路**：朋友不在同一個網路（例如你在宿舍、他在家）也能比。在卡片打開「跨網路」，大家填**一樣的群組密語**。每 15 秒經過免費的公開 MQTT 中繼站（預設 `broker.emqx.io`，先試 TLS 8883，被擋就改 WebSocket over TLS 8084）交換；內容用密語加密＋驗證，中繼站只看得到亂碼，頻道名稱也是從密語算出來的雜湊。公開中繼站沒有保證一定在線，想更穩可以在 `leaderboard.json` 的 `"broker"` 換成自己架的 MQTT 伺服器（`pc/lb_internet.py`）。
 - 學校、宿舍 WiFi 常擋裝置互連（AP 隔離）：在「手動填 IP」填室友電腦的 IP（卡片最下面有自己的 IP），還是不行就大家連同一支手機的熱點。
 - 只用 `start_meter.bat` 的人：設定在 `pc\leaderboard.json`（`{"on": true, "name": "Willy", "group": "", "sort": "u5", "peers": []}`）。
 - 做法是電腦端互相交換再送給顯示器（`L ...` 那一行），所以 USB 模式、WiFi 模式的顯示器都能用；舊韌體收到會直接忽略。
@@ -94,6 +95,7 @@ pc/
   claude_meter_app.pyw  App：系統匣、設定視窗、本機伺服器、更新韌體（OTA／USB 自動選）
   claude_meter.py       背景程式：讀用量、USB / WiFi 連線
   leaderboard.py        排行榜：同一個網路的 ClaudeMeter 用 UDP 互相交換用量、排名次
+  lb_internet.py        排行榜跨網路：只用內建模組的迷你 MQTT 用戶端（TLS / WebSocket）＋密語加密
   flasher.py            更新韌體：先試 OTA，不行用 esptool USB 完整燒錄；找序列埠、檢查驅動、組合完整韌體、下載 Releases
   settings_page.html    App 裡的設定頁
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）
@@ -144,6 +146,6 @@ python tests/test_flasher.py build/claude_meter.ino.bin build/claude_meter.ino.b
 python tests/test_leaderboard.py
 ```
 
-兩台「電腦」在本機用不同 UDP port 互相找到、排名、群組密語隔離、壞封包丟掉、送給顯示器的格式。
+兩台「電腦」在本機用不同 UDP port 互相找到、排名、群組密語隔離、壞封包丟掉、送給顯示器的格式；跨網路用 `tests/fake_mqtt.py`（假的中繼站）測 TCP 和 WebSocket 兩種連法、加密、密語不同解不開。
 
 `tests/fake_esp32.py` 模擬 ESP32 的 ROM 和燒錄 stub（走 TCP），檢查寫入的內容、otadata、NVS 保留和全部清除。

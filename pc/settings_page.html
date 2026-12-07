@@ -188,10 +188,12 @@ details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 <div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
 <div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
 <div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 302寢" autocomplete="off">
+<div class="row"><label>跨網路（朋友不在同一個 WiFi 也能比）</label></div><div class="seg" id="lbNet"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
+<p class="note" id="lbNetSt"></p>
 <div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
 <div class="row"><label>找不到室友？手動填他們電腦的 IP（逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
 <button class="btn main" id="lbSave" type="button">儲存</button>
-<p class="note">打開後，這台電腦每 5 秒在<b>同一個網路</b>（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。<b>不會</b>送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；顯示器會多一頁「排行榜」，按按鈕就切得到。<br>第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。<span id="lbMyIp"></span></p></div></div>
+<p class="note">打開後，這台電腦每 5 秒在<b>同一個網路</b>（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。<b>不會</b>送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；<b>跨網路</b>改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。<br>第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。<span id="lbMyIp"></span></p></div></div>
 
 <div class="card"><h2 data-i="🔤" data-n="字型">字型</h2>
 <div class="seg" data-seg="fst"><button data-v="0">預設</button><button data-v="1">像素風</button><button data-v="2">7 段 LCD</button><button data-v="3">打字機</button><button data-v="4">圓潤</button><button data-v="5">科幻</button></div>
@@ -761,7 +763,7 @@ function lbRender(rows,sortKey,on,n){
   const box=$('#lbList');
   if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒打開：在下面選「開」，室友也打開後就會出現在這裡':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
   box.innerHTML=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
-    return '<div class="lbr'+(r.me?' me':'')+'"><div class="rk">'+(MEDAL[r.rank-1]&&n>1?MEDAL[r.rank-1]:r.rank)+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+'</div><div class="v">'+v+'</div>'+
+    return '<div class="lbr'+(r.me?' me':'')+'"><div class="rk">'+(MEDAL[r.rank-1]&&n>1?MEDAL[r.rank-1]:r.rank)+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?' <span title="跨網路">🌐</span>':'')+'</div><div class="v">'+v+'</div>'+
     '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div></div>'}).join('')+
     (n<2?'<div class="lbe">正在找同一個網路裡的其他顯示器…</div>':'');
 }
@@ -769,7 +771,9 @@ async function lbTick(){
   try{
     if(APP){
       const j=await api('/app/lb');lbCfg=j;
-      lbRender(j.rows.map(r=>({rank:r.rank,name:r.name||r.screen,screen:r.screen,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat})),j.sort,j.on,j.rows.length);
+      lbRender(j.rows.map(r=>({rank:r.rank,name:r.name||r.screen,screen:r.screen,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat,via:r.via})),j.sort,j.on,j.rows.length);
+      $$('#lbNet button').forEach(b=>b.classList.toggle('on',b.dataset.v===(j.net?'1':'0')));
+      $('#lbNetSt').textContent=j.on&&j.net?j.net_state:'';
       if(!lbDirty){$('#lbName').value=j.name;$('#lbGroup').value=j.group;$('#lbPeers').value=j.peers}
       $$('#lbOn button').forEach(b=>b.classList.toggle('on',b.dataset.v===(j.on?'1':'0')));
       $$('#lbSort button').forEach(b=>b.classList.toggle('on',b.dataset.v===j.sort));
@@ -792,6 +796,7 @@ async function lbSave(extra){
 $('#lbSave').addEventListener('click',()=>lbSave());
 $$('#lbOn button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='1'&&!$('#lbName').value.trim()){toast('先取個暱稱');$('#lbName').focus();return}lbSave({on:b.dataset.v})}));
 $$('#lbSort button').forEach(b=>b.addEventListener('click',()=>lbSave({sort:b.dataset.v})));
+$$('#lbNet button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='1'&&!$('#lbGroup').value.trim()){toast('跨網路要先填群組密語（朋友填一樣的）');$('#lbGroup').focus();return}lbSave({net:b.dataset.v})}));
 setTimeout(lbTick,800);
 
 // ---------- 在電腦 App 裡打開時：多一張「電腦端」卡片 ----------

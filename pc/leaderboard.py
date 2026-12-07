@@ -8,9 +8,12 @@
 隱私：預設關閉，要自己在 App 裡打開才會送出；只送上面那幾個數字和暱稱，不送專案名稱、token 或帳號。
 「群組密語」：只有密語一樣的人看得到彼此（宿舍網路上其他陌生人看不到）；送出去的是密語的雜湊，不是密語本身。
 
+跨網路（net）：不在同一個網路的朋友，透過公開的 MQTT 中繼站交換（見 lb_internet.py），一定要設群組密語，內容會用密語加密。
+
 設定存在 pc/leaderboard.json（App 的設定網頁會改它；只用 start_meter.bat 的人可以手動編輯）：
-  {"on": true, "name": "Willy", "group": "", "sort": "u5", "peers": ["192.168.1.23"]}
+  {"on": true, "name": "Willy", "group": "302寢", "sort": "u5", "peers": ["192.168.1.23"], "net": true}
 peers：宿舍網路擋廣播時，手動填室友電腦的 IP（可以寫 IP:port）
+broker：跨網路用的中繼站（預設 broker.emqx.io），可以改成自己架的 MQTT 伺服器
 """
 import hashlib
 import json
@@ -26,11 +29,13 @@ LB_PORT = 47820
 PROTO = 1
 ANNOUNCE_EVERY = 5          # 秒
 PEER_TIMEOUT = 40           # 秒沒聽到就移除
+NET_EVERY = 15              # 跨網路：幾秒送一次（公開中繼站，不要太頻繁）
+NET_TIMEOUT = 90
 MAX_PEERS = 32
 MAX_ROWS = 5                # 送給顯示器的列數（螢幕放得下 5 列）
 SORTS = ("u5", "uw", "td")
 SORT_CODE = {"u5": 0, "uw": 1, "td": 2}
-DEFAULT_CFG = {"on": False, "name": "", "group": "", "sort": "u5", "peers": []}
+DEFAULT_CFG = {"on": False, "name": "", "group": "", "sort": "u5", "peers": [], "net": False, "broker": ""}
 
 
 def screen_name(name, pid):
@@ -67,6 +72,9 @@ class Board:
         self.err = ""
         self.started = False
         self.last_send = 0
+        self.last_net = 0
+        self.relay = None
+        self.relay_key = None
         self.stop_ev = threading.Event()
         self.cfg = self._load()
 
@@ -107,6 +115,11 @@ class Board:
                 if new != c.get("group"):
                     self.peers.clear()               # 換群組：舊群組的人不算了
                 c["group"] = new
+            if "net" in q:
+                c["net"] = str(q["net"]) in ("1", "true", "True")
+            if "broker" in q:
+                b = str(q["broker"]).strip()
+                c["broker"] = b if re.fullmatch(r"[A-Za-z0-9.\-]{0,64}", b) else c.get("broker", "")
             if "sort" in q and q["sort"] in SORTS:
                 c["sort"] = q["sort"]
             if "peers" in q:
@@ -115,8 +128,9 @@ class Board:
             if not c["on"]:
                 self.peers.clear()
             self._save()
-            self.last_send = 0                       # 馬上廣播一次
+            self.last_send = self.last_net = 0       # 馬上廣播一次
         self.ensure_started()
+        self._sync_relay()
 
     # ---------- 網路 ----------
     def ensure_started(self):
@@ -136,8 +150,35 @@ class Board:
         threading.Thread(target=self._recv_loop, daemon=True).start()
         self.log(f"[排行榜] 已開啟：在同一個網路找其他顯示器（UDP {self.port}）")
 
+    # ---------- 跨網路 ----------
+    def _sync_relay(self):
+        c = self.cfg
+        want = bool(c.get("on") and c.get("net") and (c.get("group") or "").strip())
+        key = (c.get("group", "").strip(), c.get("broker") or "") if want else None
+        if key == self.relay_key:
+            return
+        if self.relay:
+            self.relay.close()
+            self.relay = None
+        self.relay_key = key
+        if want:
+            import lb_internet
+            self.relay = lb_internet.Relay(key[0], lambda d: self.handle(d, ("net", 0), "net"),
+                                           broker=key[1] or lb_internet.DEFAULT_BROKER, log=self.log)
+            self.log(f"[排行榜] 跨網路：連到中繼站 {self.relay.broker}")
+
+    def net_state(self):
+        c = self.cfg
+        if not c.get("net"):
+            return ""
+        if not (c.get("group") or "").strip():
+            return "跨網路要先設定群組密語（朋友填一樣的）"
+        return self.relay.state if self.relay else "準備中…"
+
     def close(self):
         self.stop_ev.set()
+        if self.relay:
+            self.relay.close()
         if self.sock:
             try:
                 self.sock.close()
@@ -207,7 +248,7 @@ class Board:
                 continue
             self.handle(data, addr)
 
-    def handle(self, data, addr):
+    def handle(self, data, addr, via="lan"):
         """收到一包：檢查格式、群組，記下來（壞掉或不認識的直接丟掉）"""
         if not self.cfg.get("on") or len(data) > 1024:
             return False
@@ -225,14 +266,19 @@ class Board:
         name = str(j.get("name") or "").strip()[:16]
         name = "".join(ch for ch in name if ch.isprintable())
         row = {"id": pid, "name": name, "u5": _num(j.get("u5"), 0, 100), "uw": _num(j.get("uw"), 0, 100),
-               "td": int(_num(j.get("td"), 0, 1e12) or 0), "eat": bool(j.get("eat")), "ip": addr[0], "seen": time.time()}
+               "td": int(_num(j.get("td"), 0, 1e12) or 0), "eat": bool(j.get("eat")), "ip": addr[0], "seen": time.time(),
+               "via": via}
         with self.lock:
             if pid not in self.peers and len(self.peers) >= MAX_PEERS:
                 return False
-            if pid not in self.peers:
-                self.log(f"[排行榜] 找到 {name or pid}（{addr[0]}）")
+            old = self.peers.get(pid)
+            if old and old.get("via") == "lan" and via == "net" and time.time() - old["seen"] < PEER_TIMEOUT:
+                row["via"] = "lan"                            # 同網路也找得到：以區網為主
+            if not old:
+                self.log(f"[排行榜] 找到 {name or pid}（{'跨網路' if via == 'net' else addr[0]}）")
             self.peers[pid] = row
-            self.learned[(addr[0], addr[1])] = time.time()
+            if via == "lan":
+                self.learned[(addr[0], addr[1])] = time.time()
         return True
 
     # ---------- 每 2 秒：主程式更新自己的數字 ----------
@@ -245,12 +291,17 @@ class Board:
         if time.time() - self.last_send >= ANNOUNCE_EVERY:
             self.last_send = time.time()
             self._send()
+        self._sync_relay()
+        if self.relay and time.time() - self.last_net >= NET_EVERY:
+            self.last_net = time.time()
+            self.relay.publish(self._packet())
 
     def rows(self):
         """排好名次的完整名單（自己也在裡面）"""
         now = time.time()
         with self.lock:
-            for k in [k for k, p in self.peers.items() if now - p["seen"] > PEER_TIMEOUT]:
+            for k in [k for k, p in self.peers.items()
+                      if now - p["seen"] > (NET_TIMEOUT if p.get("via") == "net" else PEER_TIMEOUT)]:
                 self.log(f"[排行榜] {self.peers[k]['name'] or k} 離線了")
                 self.peers.pop(k)
             others = [dict(p) for p in self.peers.values()]
@@ -286,7 +337,7 @@ class Board:
         c = self.cfg
         return {"on": bool(c.get("on")), "name": c.get("name", ""), "group": c.get("group", ""), "sort": c.get("sort"),
                 "peers": ",".join(c.get("peers") or []), "id": c["id"], "err": self.err, "port": self.port,
-                "ips": sorted(self._local_ips()),
+                "ips": sorted(self._local_ips()), "net": bool(c.get("net")), "net_state": self.net_state(),
                 "rows": self.rows() if c.get("on") else []}
 
 
