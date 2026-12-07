@@ -745,6 +745,12 @@ def make_handler(app):
             if u.path == "/app/set":
                 app.set_cfg(q)
                 return self.j({"ok": 1})
+            if u.path == "/app/lb":                        # 排行榜：GET 看名單，POST 改設定
+                import leaderboard
+                board = leaderboard.get_board(app.cm.BASE)
+                if method == "POST":
+                    board.set_cfg({k: v[0] for k, v in urllib.parse.parse_qs(u.query, keep_blank_values=True).items()})
+                return self.j(board.status())
             if u.path == "/app/do":
                 app.action(q.get("a", ""))
                 return self.j({"ok": 1})

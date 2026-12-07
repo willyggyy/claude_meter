@@ -130,6 +130,16 @@ details.dev summary::before{content:"▸";display:inline-block;transition:transf
 details.dev[open] summary::before{transform:rotate(90deg)}details.dev summary:hover{color:var(--ink)}
 details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 #flPort{flex:1;min-width:0}
+.lb{display:flex;flex-direction:column;gap:6px;margin:4px 0 6px}
+.lbr{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#0d1116;animation:fadeIn .4s var(--ease)}
+.lbr.me{border-color:#5ec8b866;background:linear-gradient(90deg,#14302d,#0d1116 70%);box-shadow:0 0 0 1px #5ec8b822 inset}
+.lbr .rk{grid-row:span 2;font-size:22px;text-align:center;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.lbr .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .nm small{color:var(--teal);font-weight:400;margin-left:6px}
+.lbr .eat{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3ddc84;margin-left:7px;vertical-align:2px;box-shadow:0 0 8px #3ddc84;animation:blink 1.2s steps(2) infinite}
+.lbr .v{font-variant-numeric:tabular-nums;color:var(--acc2);font-weight:700;text-align:right}
+.lbr .bars{grid-column:2/4;display:flex;gap:10px;font-size:12px;color:var(--mute);align-items:center}
+.lbr .bars i{flex:1;height:5px;border-radius:9px;background:#1f262f;overflow:hidden;display:block}.lbr .bars i b{display:block;height:100%;border-radius:9px;transition:width .6s var(--ease)}
+.lbe{padding:14px;text-align:center;color:var(--mute);border:1px dashed var(--line2);border-radius:12px}
 #toast{position:fixed;bottom:22px;left:50%;z-index:9;transform:translate(-50%,24px) scale(.95);background:linear-gradient(135deg,#262f3a,#1c232c);border:1px solid #3a4552;padding:10px 18px;border-radius:14px;opacity:0;transition:opacity .3s,transform .45s var(--spring);pointer-events:none;max-width:90%;box-shadow:0 14px 36px -8px #000d;font-size:15px}
 #toast[style*="opacity: 1"]{transform:translate(-50%,0) scale(1)}
 #toast::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:10px;vertical-align:1px;box-shadow:0 0 8px var(--acc)}
@@ -169,7 +179,19 @@ details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 
 <div class="card"><h2 data-i="📊" data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
 <div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">📺 即時畫面</button></div>
-<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button></div></div>
+<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button><button data-pg="4" id="pg5" style="display:none">第 5 頁（排行榜）</button></div></div>
+
+<div class="card" id="lbCard"><h2 data-i="🏆" data-n="排行榜">排行榜（跟室友的顯示器連動）</h2>
+<div class="lb" id="lbList"><div class="lbe">讀取中…</div></div>
+<p class="note" id="lbNote"></p>
+<div id="lbSet" style="display:none">
+<div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
+<div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
+<div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 302寢" autocomplete="off">
+<div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
+<div class="row"><label>找不到室友？手動填他們電腦的 IP（逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
+<button class="btn main" id="lbSave" type="button">儲存</button>
+<p class="note">打開後，這台電腦每 5 秒在<b>同一個網路</b>（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。<b>不會</b>送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；顯示器會多一頁「排行榜」，按按鈕就切得到。<br>第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。<span id="lbMyIp"></span></p></div></div>
 
 <div class="card"><h2 data-i="🔤" data-n="字型">字型</h2>
 <div class="seg" data-seg="fst"><button data-v="0">預設</button><button data-v="1">像素風</button><button data-v="2">7 段 LCD</button><button data-v="3">打字機</button><button data-v="4">圓潤</button><button data-v="5">科幻</button></div>
@@ -541,6 +563,7 @@ function render(s){
   $$('[data-seg]').forEach(g=>g.querySelectorAll('button[data-v]').forEach(b=>b.classList.toggle('on',String(s[g.dataset.seg])===b.dataset.v)));
   $$('[data-wp]').forEach(c=>c.checked=!!(s.wpg>>c.dataset.wp&1));
   $$('[data-pg]').forEach(b=>b.classList.toggle('on',+b.dataset.pg===s.page));
+  $('#pg5').style.display=s.np>4?'':'none';
   $('#vchBox').style.display=s.vsw?'none':'';
   $('#otaWarn').style.display=s.ota?'none':'';
   const pc=s.pc?'已連線':(s.age?'離線（'+s.age+' 秒前）':'還沒連過');
@@ -729,6 +752,48 @@ $('#otaFile').addEventListener('change',async()=>{
 async function poll(){if(!busy){try{const r=await fetch('/api/state');const j=await r.json();if(r.ok)render(j);else if(APP)$('#stat').innerHTML='<span>顯示器</span><span class="warn">'+esc(j.err||'沒有連上')+'</span>'}catch(e){}}setTimeout(poll,3000)}
 poll();
 
+// ---------- 排行榜：App 裡從電腦端拿（完整名單、可以改設定），顯示器網頁從顯示器拿 ----------
+const LBK=['u5','uw','td'],MEDAL=['🥇','🥈','🥉'];
+let lbCfg=null,lbDirty=false;
+const lbCol=p=>p<60?'#3ddc84':p<85?'#ffb020':'#ff4d4d';
+function lbBar(lbl,v){return '<span>'+lbl+'</span><i><b style="width:'+(v==null||v<0?0:v)+'%;background:'+lbCol(v||0)+'"></b></i><span>'+(v==null||v<0?'--':Math.round(v)+'%')+'</span>'}
+function lbRender(rows,sortKey,on,n){
+  const box=$('#lbList');
+  if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒打開：在下面選「開」，室友也打開後就會出現在這裡':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
+  box.innerHTML=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
+    return '<div class="lbr'+(r.me?' me':'')+'"><div class="rk">'+(MEDAL[r.rank-1]&&n>1?MEDAL[r.rank-1]:r.rank)+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+'</div><div class="v">'+v+'</div>'+
+    '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div></div>'}).join('')+
+    (n<2?'<div class="lbe">正在找同一個網路裡的其他顯示器…</div>':'');
+}
+async function lbTick(){
+  try{
+    if(APP){
+      const j=await api('/app/lb');lbCfg=j;
+      lbRender(j.rows.map(r=>({rank:r.rank,name:r.name||r.screen,screen:r.screen,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat})),j.sort,j.on,j.rows.length);
+      if(!lbDirty){$('#lbName').value=j.name;$('#lbGroup').value=j.group;$('#lbPeers').value=j.peers}
+      $$('#lbOn button').forEach(b=>b.classList.toggle('on',b.dataset.v===(j.on?'1':'0')));
+      $$('#lbSort button').forEach(b=>b.classList.toggle('on',b.dataset.v===j.sort));
+      const me=j.rows.find(r=>r.me);
+      $('#lbNote').innerHTML=j.err?'<span class="warn">'+esc(j.err)+'</span>':(j.on?(j.rows.length>1?'共 '+j.rows.length+' 台，':'')+'顯示器螢幕上你的名字是 <b>'+esc(me?me.screen:'')+'</b>':'');
+      $('#lbMyIp').textContent=j.ips&&j.ips.length?'　這台電腦的 IP：'+j.ips.join('、'):'';
+    }else{
+      const j=await api('/api/lb');
+      lbRender(j.rows.map(r=>({rank:r.r,name:r.name,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat})),LBK[j.s]||'u5',j.on,j.n);
+      $('#lbNote').textContent=j.on?'共 '+j.n+' 台（只列出前幾名和你）。要改暱稱或關掉：在電腦的 ClaudeMeter App 裡設定。':'';
+    }
+  }catch(e){}
+  setTimeout(lbTick,APP?2500:5000);
+}
+async function lbSave(extra){
+  const q=new URLSearchParams(Object.assign({name:$('#lbName').value,group:$('#lbGroup').value,peers:$('#lbPeers').value},extra||{}));
+  try{await api('/app/lb?'+q,{method:'POST'});lbDirty=false;toast('排行榜設定已儲存')}catch(e){toast('存不起來')}
+}
+['#lbName','#lbGroup','#lbPeers'].forEach(id=>$(id).addEventListener('input',()=>lbDirty=true));
+$('#lbSave').addEventListener('click',()=>lbSave());
+$$('#lbOn button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='1'&&!$('#lbName').value.trim()){toast('先取個暱稱');$('#lbName').focus();return}lbSave({on:b.dataset.v})}));
+$$('#lbSort button').forEach(b=>b.addEventListener('click',()=>lbSave({sort:b.dataset.v})));
+setTimeout(lbTick,800);
+
 // ---------- 在電腦 App 裡打開時：多一張「電腦端」卡片 ----------
 let APP=false,logN=0;
 async function appTick(){
@@ -748,7 +813,7 @@ async function appTick(){
   setTimeout(appTick,1000);
 }
 (async()=>{try{const r=await fetch('/app/status');if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))return;const j=await r.json();if(!j.app)return;
-  APP=true;$('#appCard').style.display='';document.title='Claude 用量顯示器';
+  APP=true;$('#appCard').style.display='';$('#lbSet').style.display='';document.title='Claude 用量顯示器';
   $('header .tt').firstChild.textContent='Claude 用量顯示器';
   const act=a=>fetch('/app/do?a='+a,{method:'POST'});
   $('#appPoll').addEventListener('click',()=>{act('poll');toast('馬上更新用量')});
