@@ -51,7 +51,7 @@ openscad -D "part=\"body\"" -o stl/body.stl claude_meter_case.scad
 
 | 零件 | 數量 | 備註 |
 |---|---|---|
-| ESP32 DevKit V1（30 pin，約 51.5 × 28.3 mm） | 1 | 排針朝下的一般版本 |
+| ESP32 DevKit V1（30 pin，約 51.5 × 28.3 mm，Type-C 版） | 1 | 排針朝下的一般版本 |
 | 1.8 吋 ST7735 128×160 TFT（藍板 8 pin：GND VCC SCL SDA RES DC CS BL） | 1 | 板子約 56 × 34 mm |
 | 1×8 排母（2.54 mm，塑膠高 8.5 mm） | 1 | 一般直腳排母就可以，內側的短腳直接焊線 |
 | 細的單芯或多芯線（26～30 AWG） | 約 17 條 | 螢幕 8、按鈕 2、LED 2、擴充埠 8（共地可以省幾條），全部直接焊，不用杜邦線 |
@@ -100,6 +100,8 @@ openscad -D "part=\"body\"" -o stl/body.stl claude_meter_case.scad
 - 背板上方加了三條散熱槽。
 - 螢幕改成依藍板 8 pin 版（GND VCC SCL SDA RES DC CS BL）設計定位框。
 - 正面右下多一個 3 mm LED 孔（`led_on = false` 可以關掉）。
+- 外觀：復古斜腳（前長後短，往外張）、正面左側喇叭格柵、右側兩個旋鈕刻線、LED 外圈、側邊散熱紋、按鈕帽倒角。都可以在檔案開頭的「外觀細節」關掉。
+- Type-C 孔改成貼合插頭膠頭的圓角長孔（插頭 12.4 × 6.8 mm＋單邊 0.3 mm，外緣 0.6 mm 斜角）。你的線膠頭比較胖就改 `usb_plug`。
 
 ## 下一步（這次沒做）
 

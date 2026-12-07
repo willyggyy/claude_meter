@@ -48,7 +48,7 @@ tft_c     = [win_c[0] + view_off, win_c[1]];
 
 // ---------------- ESP32 DevKit V1（裝在背板上）----------------
 esp      = [51.5, 28.3, 1.6];
-esp_c    = [5.0, -1.0];     // PCB 中心（X, Y）；+X 端是 USB。USB 頭要能從後方開口塞進去，別再往 +X 移
+esp_c    = [4.4, -1.0];     // PCB 中心（X, Y）；+X 端是 Type-C。接頭要能從後方開口塞進去，別再往 +X 移
 esp_gap  = 10.0;         // 背板內面到 PCB（排針面）的距離：排針塑膠 2.5＋針 6＋焊點。把排針剪短或拆掉可以再縮
 pillar_x = [-12, 19];    // 兩根支柱的 X（只碰 PCB 中間沒有零件的那條）
 pillar_sz = [5, 12];
@@ -75,7 +75,9 @@ sled_t   = 2.0;
 sled_z   = [12, D - back_t - 0.3];
 
 // ---------------- 其他開孔 ----------------
-usb_hole  = [10, 11];        // (Z 方向, Y 方向)
+usb_plug  = [12.4, 6.8];     // Type-C 插頭外殼（膠頭）寬、厚；你的線比較胖就改大
+usb_clr   = 0.3;             // 單邊間隙
+usb_r     = 2.6;             // 孔的圓角
 led_on    = true;            // 正面右下 3 mm LED 孔
 led_pos   = [-28, -20.5];
 led_d     = 3.2;
@@ -89,9 +91,17 @@ m3_d     = 3.4;
 m3_head  = 6.4;
 
 // ---------------- 腳（仰角）----------------
-foot_x   = 22;
-foot_w   = 6;
-tilt     = 13;
+foot_x   = 23;     // 腳的位置（離中心）
+foot_w   = 8;      // 腳和機身接觸的寬度
+foot_splay = 3;    // 腳尖往外張開多少
+foot_drop  = 8;    // 前腳比機身底部低多少
+tilt     = 13;     // 放桌上往上仰的角度
+
+// ---------------- 外觀細節 ----------------
+grille_on = true;  // 正面左側喇叭格柵
+knobs_on  = true;  // 正面右側兩個旋鈕刻線
+side_ribs = true;  // 側邊散熱紋
+deco_d    = 0.6;   // 刻線深度
 
 // =====================================================================
 module rrect(w, h, r) { offset(r) square([w - 2*r, h - 2*r], center = true); }
@@ -165,16 +175,29 @@ module tft_guides() {
             }
 }
 
-// 腳（楔形，正面那端較高，放桌上螢幕往上仰 tilt 度）
-module feet() {
-    z1 = D - 4;
-    yb1 = -Hz(z1)/2 - 0.8;
-    yb0 = yb1 - z1 * tan(tilt);
-    for (sx = [-1, 1])
-        translate([sx*foot_x + foot_w/2, 0, 0]) rotate([0, -90, 0])
-            linear_extrude(foot_w)
-                polygon([[0, -Hz(0)/2 + 3], [z1, -Hz(z1)/2 + 3], [z1, yb1], [0, yb0]]);
+// 復古斜腳：前腳長、後腳短（放桌上往上仰 tilt 度），腳尖往外張
+// 後腳前緣做成 ≥45° 斜面，正面朝下列印不用支撐
+yb = function(z) -Hz(z)/2;
+y_ff = -H0/2 - foot_drop;                       // 前腳尖底
+z_ft = 2.5; z_bt = D - 5;                       // 前／後腳尖的 Z
+y_bf = y_ff + (z_bt - z_ft) * tan(tilt);        // 後腳尖底
+module leg(sx, back) {
+    tip_r = 2.2;
+    tx = sx*(foot_x + foot_splay);
+    if (!back) hull() {
+        translate([sx*foot_x - foot_w/2, yb(0) + 2, 0]) cube([foot_w, 1, 9]);
+        translate([tx, y_ff + tip_r, 0]) cylinder(r = tip_r, h = 5);
+    } else {
+        zb0 = D - 11; zb1 = D - 2.5;
+        yblk = yb(zb0) - 0.05;                    // 後腳上端和機身底面同高
+        zt0 = zb0 + (yblk - y_bf) + 0.8;          // 前緣斜面 > 45°
+        hull() {
+            translate([sx*foot_x - foot_w/2, yblk, zb0]) cube([foot_w, 2, zb1 - zb0]);
+            translate([tx, y_bf + tip_r, zt0]) cylinder(r = tip_r, h = zb1 - zt0);
+        }
+    }
 }
+module feet() { for (sx = [-1, 1], bk = [false, true]) leg(sx, bk); }
 
 // 水滴形孔（水平軸的孔，正面朝下列印時頂端 45° 免支撐）
 module teardrop_y(d, h) {   // 軸沿 Y
@@ -203,9 +226,27 @@ module body() {
         // 頂部按鈕孔
         translate([0, inner_y_top(btn_z) - 1, btn_z]) teardrop_y(btn_d + btn_clr, 10);
         // USB 孔（+X 側）
-        usb_z = D - back_t - esp_gap - esp[2] - 1.5;
-        translate([Wz(usb_z)/2 - wall - 2, esp_c[1] - usb_hole[1]/2, usb_z - usb_hole[0]/2])
-            cube([10, usb_hole[1], usb_hole[0]]);
+        // Type-C 孔（+X 側）：貼合插頭膠頭的圓角長孔，外緣 0.6 mm 斜角
+        usb_z = D - back_t - esp_gap - esp[2] - 1.6;
+        uw = usb_plug[0] + 2*usb_clr; uh = usb_plug[1] + 2*usb_clr;
+        translate([Wz(usb_z)/2 - wall - 3, esp_c[1], usb_z]) rotate([0, 90, 0]) rotate(90)
+            linear_extrude(10) rrect(uw, uh, usb_r);
+        translate([Wz(usb_z)/2 - 0.6, esp_c[1], usb_z]) rotate([0, 90, 0]) rotate(90)
+            linear_extrude(2, scale = 1) offset(delta = 0.6) rrect(uw, uh, usb_r);
+        // 正面左側（+X）喇叭格柵
+        if (grille_on) for (i = [-3 : 3])
+            translate([28.4, i*2.4 - 0.5, -eps]) linear_extrude(deco_d) rrect(7.2, 1.0, 0.45);
+        // 正面右側（-X）兩個旋鈕刻線
+        if (knobs_on) for (ky = [8, -3])
+            translate([-28.4, ky, -eps]) linear_extrude(deco_d) difference() { circle(d = 6.6); circle(d = 5.0); }
+        if (knobs_on) for (ky = [8, -3])
+            translate([-28.4, ky, -eps]) linear_extrude(deco_d) rotate(ky > 0 ? 50 : -30) translate([0, 1.2]) square([0.7, 2.0], center = true);
+        // LED 外圈
+        if (led_on) translate([led_pos[0], led_pos[1], -eps]) linear_extrude(deco_d) difference() { circle(d = led_d + 3.0); circle(d = led_d + 1.6); }
+        // 側邊散熱紋（沿深度方向，列印時是直線，不用支撐）
+        if (side_ribs) for (sx = [-1, 1], gy = [10.5, 13.5, 16.5]) hull() {
+            for (z = [9, D - 7]) translate([sx*(Wz(z)/2 - deco_d/2), gy, z]) cube([deco_d*2, 1.0, eps], center = true);
+        }
         // LED 孔
         if (led_on) translate([led_pos[0], led_pos[1], -1]) cylinder(d = led_d, h = front_t + 2);
     }
@@ -261,7 +302,8 @@ module back() {
 module button() {
     stem = wall + btn_protrude;
     cylinder(d = btn_flange[0], h = btn_flange[1]);
-    translate([0, 0, btn_flange[1] - eps]) cylinder(d = btn_d, h = stem);
+    translate([0, 0, btn_flange[1] - eps]) cylinder(d = btn_d, h = stem - 0.6);
+    translate([0, 0, btn_flange[1] + stem - 0.6 - eps]) cylinder(d1 = btn_d, d2 = btn_d - 1.2, h = 0.6);
 }
 
 // ---------------- 開關滑座 ----------------
