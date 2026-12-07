@@ -71,6 +71,7 @@
 ```
 claude_meter.ino        空的（程式在 meter.cpp）
 meter.cpp               韌體主程式
+dials.h                 第 1 頁錶盤主題（經典／指針／圓環／像素風／復古 VU／極簡大字）
 web_page.h              設定網頁（跟 pc/settings_page.html 內容相同）
 fox_sprites.h / fonts_gen.h   內建小橘狐、字型
 firmware_config/User_Setup.h  TFT_eSPI 的腳位設定（自己編譯才需要）
@@ -81,6 +82,7 @@ pc/
   settings_page.html    App 裡的設定頁
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）
 tests/                  用假的 ESP32 測燒錄流程
+tools/dial_sim/         錶盤模擬器：在電腦上編譯 dials.h，輸出預覽 PNG／GIF（不用燒錄）
 .github/workflows/build.yml   自動編譯韌體＋exe，推 tag 自動發布 Release
 ```
 
