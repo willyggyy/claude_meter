@@ -30,7 +30,7 @@
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include "fonts_gen.h"
-#define FW_VERSION "v1.20"   // 小更新 +1；大改版才進 v2
+#define FW_VERSION "v1.21"   // 小更新 +1；大改版才進 v2
 // App 的「第一次燒錄」從 .bin 裡找這串字來認版本（開機時也會印出來，所以不會被編譯器拿掉）
 static const char FW_TAG[] = "CLAUDEMETER_FW=" FW_VERSION;
 
@@ -86,7 +86,7 @@ static const int P3_N = 5;
 // 轉場：0 無、1 推移、2 往上推、3 滑入覆蓋、4 淡入淡出、5 百葉窗、6 像素溶解、7 圓形展開、8 CRT 關機、9 隨機
 static const int TR_N = 10;
 static const int FS_N = 6;      // 字型：0 預設、1 像素風、2 7 段 LCD、3 打字機、4 圓潤、5 科幻
-static const int NPAGES = 4;    // 總覽、誰在吃、重置倒數、系統
+static const int NPAGES = 5;    // 總覽、誰在吃、重置倒數、系統、電腦效能（pc_stats.h）
 
 // ---------------- 顏色 ----------------
 constexpr uint16_t C(uint8_t r, uint8_t g, uint8_t b) { return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3); }
@@ -161,6 +161,7 @@ uint32_t lastHist = 0;
 int page = 0;
 uint32_t hopAt = 0;
 uint32_t switchCount = 0;   // 換頁次數：決定這次要播哪一段花樣
+#include "pc_stats.h"       // 第 5 頁：電腦效能
 
 // ---------------- 序列埠協定 ----------------
 // 每行一筆：U t=<epoch> tz=<秒> ok=1 u5=42.7 r5=<epoch> uw=18 rw=<epoch> td=<今日token> p=名稱,模型,每分鐘;名稱,模型,每分鐘
@@ -223,6 +224,7 @@ void parseColorLine(char *s);
 void blSetup();
 void handleLine(char *l) {
   if (l[0] == 'C' && l[1] == ' ') parseColorLine(l);
+  else if (l[0] == 'S' && l[1] == ' ') parsePcLine(l);
   else parseLine(l);
 }
 struct LineBuf { char b[512]; size_t n = 0; };
@@ -287,7 +289,7 @@ void handleButton() {
     else if (!longDone) {
       if (screenDim()) wakeUntil = m + S.wakeSec * 1000UL;            // 暗著：這一下只把螢幕叫醒，不換頁
       else {
-        page = (page + 1) % NPAGES; hopAt = m ? m : 1; switchCount++;
+        page = nextPage(page); hopAt = m ? m : 1; switchCount++;
         if (wakeUntil && (int32_t)(wakeUntil - m) > 0) wakeUntil = m + S.wakeSec * 1000UL;   // 醒著時操作：延長
       }
     }
@@ -649,7 +651,8 @@ void header(const char *title) {
     spr.drawString(b, 5, 4, 1);
   } else spr.drawString(title, 5, 4, 1);
   // 右上角：頁數點點（頁數變多會自動往左長），WiFi 訊號圖示接在點點左邊
-  const int dot0 = 154 - (NPAGES - 1) * 7;
+  const int np = pagesShown();                  // 電腦沒送效能資料：第 5 頁不算
+  const int dot0 = 154 - (np - 1) * 7;
   if (wifiMode) {                               // WiFi 訊號小圖示：連上是實心
     bool ok = WiFi.status() == WL_CONNECTED;
     int wx = dot0 - 7 - 8;
@@ -659,7 +662,7 @@ void header(const char *title) {
       else spr.drawRect(wx + k * 3, 11 - h, 2, h, E(C(160, 90, 66)));
     }
   }
-  for (int i = 0; i < NPAGES; i++) {
+  for (int i = 0; i < np; i++) {
     if (i == page) spr.fillCircle(dot0 + i * 7, 7, 2, E(HEADINK));
     else spr.drawCircle(dot0 + i * 7, 7, 2, E(C(160, 90, 66)));
   }
@@ -1756,7 +1759,7 @@ bool setKey(const char *k, int v) {
   else if (!strcmp(k, "oy")) S.oy = constrain(v, -24, 24);
   else if (!strcmp(k, "trans")) {              // 選了轉場就換一頁給你看
     S.trans = constrain(v, 0, TR_N - 1);
-    if (S.trans && D.have) { page = (page + 1) % NPAGES; hopAt = millis() | 1; switchCount++; }
+    if (S.trans && D.have) { page = nextPage(page); hopAt = millis() | 1; switchCount++; }
   }
   else if (!strcmp(k, "fst")) S.fst = constrain(v, 0, FS_N - 1);
   else if (!strcmp(k, "fsc")) S.fsc = v ? 1 : 0;
@@ -1780,7 +1783,7 @@ bool setKey(const char *k, int v) {
   else if (!strcmp(k, "vsw")) S.varOnSwitch = v != 0;
   else if (!strcmp(k, "vch")) S.varChance = constrain(v, 0, 100);
   else if (!strcmp(k, "wpct")) S.worryPct = constrain(v, 0, 100);
-  else if (!strcmp(k, "wpg")) S.worryPages = v & 15;
+  else if (!strcmp(k, "wpg")) S.worryPages = v & 31;
   else if (!strcmp(k, "slp")) S.sleepMin = constrain(v, 1, 120);
   else if (!strcmp(k, "rot")) S.rot = (v == 3) ? 3 : 1;
   else if (!strcmp(k, "mode")) S.mode = v ? 1 : 0;
@@ -2085,7 +2088,7 @@ void loop() {
       memcpy(oldSpr.getPointer(), spr.getPointer(), SW * SH * 2);   // spr 裡還是上一張畫面
       trOn = true;
       trStart = m;
-      trDir = ((page - shownPage + NPAGES) % NPAGES == 1) ? 1 : -1;
+      trDir = (page == nextPage(shownPage)) ? 1 : -1;   // 跳過第 5 頁也算往前
       trType = S.trans == TR_N - 1 ? 1 + esp_random() % (TR_N - 2) : S.trans;
     }
     if (otaShow && otaShowUntil && (int32_t)(m - otaShowUntil) > 0) otaShow = false;   // 失敗訊息顯示完了
@@ -2101,6 +2104,7 @@ void loop() {
     else if (page == 0) pageOverview();
     else if (page == 1) pageEating();
     else if (page == 2) pageReset();
+    else if (page == PC_PAGE) pagePcStats();
     else pageSystem();
     drawMascot();
     if (trOn) {

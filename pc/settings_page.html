@@ -145,6 +145,8 @@ details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 <div class="seg" style="margin-top:10px"><button class="btn" id="appPoll" type="button">立即更新用量</button><button class="btn" id="appLogin" type="button">登入 Claude</button><button class="btn" id="appFolder" type="button">打開資料夾</button></div>
 <div class="row"><label>使用中多久更新用量（閒著時 5 分鐘一次）</label><b id="v_ufast"></b></div><input type="range" min="30" max="300" step="10" id="ufast">
 <div class="row"><label>開機自動啟動</label></div><div class="seg" id="autoSeg"><button data-a="1">開</button><button data-a="0">關</button></div>
+<div class="row"><label>第 5 頁：電腦效能（CPU / RAM / GPU）</label></div><div class="seg" id="pcSeg"><button data-a="1">開</button><button data-a="0">關</button></div>
+<p class="note">關掉就不送，顯示器按鈕只在前 4 頁換。CPU 溫度想要更準：開著 <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor" target="_blank" rel="noopener">LibreHardwareMonitor</a>，在選單打開 Options → Remote Web Server，App 會自動改用它的數字。</p>
 <div class="row"><label>記錄</label><span class="applink" id="appLink"></span></div><div id="appLog"></div>
 <details class="dev" id="devOpt"><summary>開發者選項（改程式的人才需要）</summary>
 <div class="row"><label>從原始碼編譯韌體</label></div>
@@ -169,7 +171,7 @@ details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 
 <div class="card"><h2 data-i="📊" data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
 <div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">📺 即時畫面</button></div>
-<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button></div></div>
+<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button><button data-pg="4">第 5 頁（電腦效能）</button></div></div>
 
 <div class="card"><h2 data-i="🔤" data-n="字型">字型</h2>
 <div class="seg" data-seg="fst"><button data-v="0">預設</button><button data-v="1">像素風</button><button data-v="2">7 段 LCD</button><button data-v="3">打字機</button><button data-v="4">圓潤</button><button data-v="5">科幻</button></div>
@@ -215,7 +217,7 @@ details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 <div class="card"><h2 data-i="🧠" data-n="行為">行為</h2>
 <div class="row"><label>用量到多少會緊張</label><b id="v_wpct"></b></div><input type="range" min="50" max="100" data-k="wpct">
 <div class="row"><label>哪幾頁會緊張</label></div>
-<div class="chk"><label><input type="checkbox" data-wp="0">第 1 頁</label><label><input type="checkbox" data-wp="1">第 2 頁</label><label><input type="checkbox" data-wp="2">第 3 頁</label><label><input type="checkbox" data-wp="3">第 4 頁</label></div>
+<div class="chk"><label><input type="checkbox" data-wp="0">第 1 頁</label><label><input type="checkbox" data-wp="1">第 2 頁</label><label><input type="checkbox" data-wp="2">第 3 頁</label><label><input type="checkbox" data-wp="3">第 4 頁</label><label><input type="checkbox" data-wp="4">第 5 頁</label></div>
 <div class="row"><label>閒置多久休眠（吉祥物睡覺＋螢幕變暗）</label><b id="v_slp"></b></div><input type="range" min="1" max="60" data-k="slp">
 <div class="row"><label>暗屏時按一下按鈕，亮多久</label><b id="v_wake"></b></div><input type="range" min="5" max="300" step="5" data-k="wake">
 <p class="note">螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。</p>
@@ -731,15 +733,20 @@ poll();
 
 // ---------- 在電腦 App 裡打開時：多一張「電腦端」卡片 ----------
 let APP=false,logN=0;
+function pcText(s){const c=s.pc;if(!s.cfg.pc_stats)return '關閉';if(!c||!Object.keys(c).length)return '讀取中…';
+  const f=(v,u)=>v==null?'--':Math.round(v)+u;
+  return 'CPU '+f(c.cpu,'%')+(c.ct!=null?' '+f(c.ct,'°C'):'')+'　RAM '+f(c.ram,'%')+'　GPU '+f(c.gpu,'%')+(c.gt!=null?' '+f(c.gt,'°C'):'')}
 async function appTick(){
   try{
     const s=await api('/app/status');
     const u=s.usage,p=s.projects||[];
     $('#appStat').innerHTML=['顯示器',esc(s.link),'5 小時 / 每週',u?u.u5.toFixed(0)+'% / '+u.uw.toFixed(0)+'%':'—',
       '正在吃',p.length?esc(p[0][0])+'（'+esc(p[0][1])+'）'+p[0][2].toLocaleString()+' tok/min':(s.ce?'App / 網頁版':'沒有'),
-      '累計 token',s.lt?s.lt.toLocaleString()+(s.lt_ready?'':'（計算中…）'):'—','登入',esc(s.login),'下次更新',esc(s.next)].map(t=>'<span>'+t+'</span>').join('');
+      '累計 token',s.lt?s.lt.toLocaleString()+(s.lt_ready?'':'（計算中…）'):'—',
+      '電腦效能',pcText(s),'登入',esc(s.login),'下次更新',esc(s.next)].map(t=>'<span>'+t+'</span>').join('');
     if(document.activeElement!==$('#ufast')){$('#ufast').value=s.cfg.usage_fast;$('#v_ufast').textContent=s.cfg.usage_fast+' 秒'}
     $$('#autoSeg button').forEach(b=>b.classList.toggle('on',String(+s.cfg.autostart)===b.dataset.a));
+    $$('#pcSeg button').forEach(b=>b.classList.toggle('on',String(+s.cfg.pc_stats)===b.dataset.a));
     $('#appLink').textContent=s.url||'';
     const l=await api('/app/log?since='+logN);
     if(l.lines.length){const box=$('#appLog'),stick=box.scrollTop+box.clientHeight>=box.scrollHeight-8;box.textContent+=l.lines.join('');if(box.textContent.length>60000)box.textContent=box.textContent.slice(-40000);if(stick)box.scrollTop=box.scrollHeight}
@@ -756,6 +763,7 @@ async function appTick(){
   $('#appFolder').addEventListener('click',()=>act('folder'));
   let ft=null;$('#ufast').addEventListener('input',e=>{$('#v_ufast').textContent=e.target.value+' 秒';clearTimeout(ft);ft=setTimeout(()=>fetch('/app/set?usage_fast='+e.target.value,{method:'POST'}),600)});
   $$('#autoSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?autostart='+b.dataset.a,{method:'POST'})));
+  $$('#pcSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?pc_stats='+b.dataset.a,{method:'POST'})));
   // 編譯韌體
   let fwT=null;
   async function fwPoll(){

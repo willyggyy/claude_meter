@@ -2,6 +2,16 @@
 
 版本號：`v主.次`，小更新次版號 +1，大改版才進 v2；韌體和電腦端 App 同一個版本號。
 
+## v1.21
+
+### 第 5 頁：電腦效能
+- 顯示器新增第 5 頁「PC STATS」：CPU 使用率（大字）＋溫度、RAM 已用/總共、GPU 使用率＋溫度、顯示卡名稱和顯示記憶體、CPU 走勢
+- 電腦端 `pc/pcstats.py`：只用 Windows 內建 API（kernel32、pdh 效能計數器、user32），NVIDIA 用驅動內附的 nvml.dll，**不用另外安裝任何套件**；有開 LibreHardwareMonitor 的 Remote Web Server 就自動改用它的溫度
+- 新的一行資料 `S cpu=.. ram=.. gpu=.. ct=.. gt=..`，舊韌體會直接忽略；舊版 App 不送，顯示器就自動跳過第 5 頁
+- App 設定多一個「第 5 頁：電腦效能」開關，App 狀態表也會顯示目前讀到的值
+- 設定網頁「跳到第 5 頁」按鈕、「哪幾頁會緊張」可以勾第 5 頁
+- 測試：`tests/test_pcstats.py`（CI 在 Linux 和 Windows 都跑）
+
 ## v1.20
 
 ### 設定網頁改版（App 和顯示器內建的網頁同一套）
