@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>用量顯示器設定</title>
+<style>
+:root{--bg:#0b0d10;--card:#151a20;--line:#252c35;--ink:#e6e8eb;--mute:#8b93a1;--acc:#d97757;--teal:#5ec8b8;--red:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+header{background:var(--acc);color:#1a0f0a;padding:14px 18px;font-weight:700;font-size:18px;position:sticky;top:0;z-index:2}
+main{max-width:620px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+h2{font-size:16px;margin:0 0 8px;color:var(--teal)}
+h3{font-size:15px;margin:14px 0 2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0}
+.row label{flex:1}.row b{font-variant-numeric:tabular-nums;min-width:60px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc);height:30px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button,.btn{font:inherit;border:1px solid var(--line);background:#1d232b;color:var(--ink);border-radius:10px;padding:8px 12px;min-height:42px;cursor:pointer}
+.seg button.on{background:var(--acc);color:#1a0f0a;border-color:var(--acc);font-weight:700}
+.btn.main{background:var(--acc);color:#1a0f0a;border:0;font-weight:700;width:100%}
+.btn.small{min-height:32px;padding:4px 10px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.note{color:var(--mute);font-size:13px;margin:4px 0}.warn{color:#ffb020}.err{color:var(--red)}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}.stat span:nth-child(odd){color:var(--mute)}
+input[type=text],input[type=password],select{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1318;color:var(--ink);margin:4px 0}
+input[type=text],input[type=password]{width:100%}
+.net{display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid var(--line);cursor:pointer}.net:hover{background:#1d232b}
+.chk{display:flex;gap:14px;flex-wrap:wrap}.chk label{display:flex;gap:6px;align-items:center}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.slot{border:1.5px dashed var(--line);border-radius:12px;padding:8px;text-align:center;cursor:pointer;position:relative;background:#11151a;transition:.15s}
+.slot.has{border-style:solid;border-color:#2f3a46}.slot.drag{border-color:var(--acc);background:#22191380}
+.slot canvas{width:84px;height:84px;image-rendering:pixelated;display:block;margin:0 auto 4px;background:#0b0d10;border-radius:8px}
+.slot .t{font-size:13px;font-weight:600}.slot .i{font-size:11px;color:var(--mute);min-height:16px;word-break:break-all}
+.slot .x{position:absolute;top:4px;right:4px;border:0;background:#2a1b1b;color:var(--red);border-radius:8px;width:26px;height:26px;cursor:pointer;display:none}
+.slot.has .x{display:block}
+.nudge{display:none;gap:3px;justify-content:center;margin-top:4px}.slot.has .nudge{display:flex}
+.nudge button{font:inherit;font-size:13px;border:1px solid var(--line);background:#1d232b;color:var(--ink);border-radius:7px;width:28px;height:28px;padding:0;cursor:pointer}
+.nudge button:active{background:var(--acc);color:#1a0f0a}
+.pos{font-size:11px;color:var(--teal);min-height:14px}
+.nudge button{width:25px}
+.slot.trial{border:2px dashed var(--acc);background:#2a1d17}
+.tbar{display:none;gap:4px;justify-content:center;margin-top:6px}.slot.trial .tbar{display:flex}
+.tbar button{font:inherit;font-size:13px;border:0;border-radius:8px;padding:5px 10px;cursor:pointer}
+.tbar .ok{background:var(--acc);color:#1a0f0a;font-weight:700}.tbar .no{background:#2a323c;color:var(--ink)}
+#mirror{position:fixed;right:14px;bottom:14px;z-index:5;background:#151a20f2;border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 8px 30px #000b}
+#mirror canvas{display:block;width:320px;height:256px;image-rendering:pixelated;border-radius:6px;background:#000}
+.mh{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:13px}.mh span{color:var(--mute);flex:1}
+.mh button{border:0;background:#2a323c;color:var(--ink);border-radius:8px;width:28px;height:26px;cursor:pointer}
+#mnote{font-size:12px;color:#ffb020;min-height:0}
+@media(max-width:560px){#mirror canvas{width:224px;height:179px}}
+.prog{height:10px;background:#1f242c;border-radius:6px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}
+#appLog{background:#07090b;border-radius:10px;padding:8px 10px;font:12px/1.45 Consolas,"DejaVu Sans Mono",monospace;color:#c9ced6;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+.applink{font-size:13px;color:var(--mute)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222a33;padding:8px 14px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;max-width:90%}
+</style></head><body>
+<header>用量顯示器設定</header>
+<main>
+<div class="card" id="appCard" style="display:none"><h2>電腦端（ClaudeMeter App）</h2>
+<div class="stat" id="appStat">讀取中…</div>
+<div class="seg" style="margin-top:10px"><button class="btn" id="appPoll" type="button">立即更新用量</button><button class="btn" id="appLogin" type="button">登入 Claude</button><button class="btn" id="appFolder" type="button">打開資料夾</button></div>
+<div class="row"><label>使用中多久更新用量（閒著時 5 分鐘一次）</label><b id="v_ufast"></b></div><input type="range" min="30" max="300" step="10" id="ufast">
+<div class="row"><label>開機自動啟動</label></div><div class="seg" id="autoSeg"><button data-a="1">開</button><button data-a="0">關</button></div>
+<div class="row"><label>韌體（不用開 Arduino IDE）</label></div>
+<div class="seg"><button class="btn" id="fwBuild" type="button">🔧 編譯並更新韌體</button><button class="btn" id="fwOnly" type="button">只輸出 .bin</button></div>
+<p class="note" id="fwMsg">用你電腦上 Arduino IDE 內建的編譯器；每次都會在 claude_meter\firmware 存一份 .bin 和那一版的原始碼。</p>
+<div class="prog" id="fwProg" style="display:none"><i></i></div>
+<div id="fwTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div>
+<div class="row"><label>記錄</label><span class="applink" id="appLink"></span></div><div id="appLog"></div></div>
+
+<div class="card"><h2>狀態</h2><div class="stat" id="stat">讀取中…</div>
+<div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">📺 即時畫面</button></div>
+<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button></div></div>
+
+<div class="card"><h2>字型</h2>
+<div class="seg" data-seg="fst"><button data-v="0">預設</button><button data-v="1">像素風</button><button data-v="2">7 段 LCD</button><button data-v="3">打字機</button><button data-v="4">圓潤</button><button data-v="5">科幻</button></div>
+<div class="row"><label>套用到</label></div>
+<div class="seg" data-seg="fsc"><button data-v="0">只換大數字</button><button data-v="1">全部文字</button></div>
+<p class="note">換了以後比原本寬的字會自動縮小一號，版面不會被撐開。7 段 LCD 只有數字，英文維持原本的字；7 段和科幻的小字也維持原本的（太小看不清楚）。</p></div>
+
+<div class="card"><h2>第 3 頁版面</h2>
+<div class="seg" data-seg="p3"><button data-v="0">原本</button><button data-v="1">A 倒數</button><button data-v="2">B 圓環</button><button data-v="3">C1 上下兩條</button><button data-v="4">C2 兩張卡</button></div>
+<p class="note">點下去螢幕會自動跳到第 3 頁，馬上看得到效果。</p></div>
+
+<div class="card"><h2>換頁轉場</h2>
+<div class="seg" data-seg="trans"><button data-v="0">無</button><button data-v="1">推移</button><button data-v="2">往上推</button><button data-v="3">滑入覆蓋</button><button data-v="4">淡入淡出</button><button data-v="5">百葉窗</button><button data-v="6">像素溶解</button><button data-v="7">圓形展開</button><button data-v="8">CRT 關機</button><button data-v="9">隨機</button></div>
+<div class="row"><label>轉場時間</label><b id="v_tms"></b></div><input type="range" min="120" max="1500" step="20" data-k="tms">
+<p class="note">選了螢幕會自動換一頁給你看。CRT 關機會用兩倍時間（先關再開）。</p></div>
+
+<div class="card"><h2>吉祥物位置和大小</h2>
+<div class="row"><label>大小</label><b id="v_zoom"></b></div><input type="range" min="80" max="160" step="5" data-k="zoom">
+<div class="row"><label>左右位置</label><b id="v_cx"></b></div><input type="range" min="108" max="152" data-k="cx">
+<div class="row"><label>上下位置（正數往下）</label><b id="v_oy"></b></div><input type="range" min="-24" max="24" data-k="oy">
+<p class="note">往下太多會壓到下面的文字，往上會被橘色標題列切掉；縮小一點就有更多空間可以移。</p>
+<div class="row"><label>花樣什麼時候換</label></div><div class="seg" data-seg="vsw"><button data-v="1">按按鈕換頁時</button><button data-v="0">隨機</button></div>
+<div id="vchBox"><div class="row"><label>隨機換花樣的機率</label><b id="v_vch"></b></div><input type="range" min="0" max="100" step="5" data-k="vch"></div></div>
+
+<div class="card"><h2>吉祥物動作（換成自己的 GIF）</h2>
+<div class="seg" style="margin:4px 0 8px"><button class="btn mirrorBtn" type="button">📺 打開即時畫面</button></div>
+<p class="note">點欄位選圖，或直接把 GIF 拖進去：螢幕會先<b>試播</b>，用 ◀ ▶ ▲ ▼ 調位置、－ ＋ 調大小，滿意按「儲存」才換上，按「取消」就回到原本的。轉檔在這個網頁裡做好再傳給顯示器，背景會自動去掉，頭上的特效（例如 zzz）會留著。每個動作最多 3 段：<b>主動作</b>平常播，<b>花樣 2、3</b> 偶爾出現。整個動作都空著就用小橘狐。</p>
+<div class="row"><label>PNG / JPG 這種靜態圖：一張圖由左到右切成幾格</label><select id="strip"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select></div>
+<div id="slotBox"></div>
+<p class="note" id="fsInfo"></p></div>
+
+<div class="card"><h2>亮度</h2>
+<div class="row"><label>平常亮度</label><b id="v_bri"></b></div><input type="range" min="1" max="100" data-k="bri">
+<div class="row"><label>吉祥物睡著時</label><b id="v_sbr"></b></div><input type="range" min="0" max="100" data-k="sbr">
+<p class="note">睡著時設 0 就是關掉背光。</p></div>
+
+<div class="card"><h2>畫質</h2>
+<div class="row"><label>飽和度</label><b id="v_sat"></b></div><input type="range" min="50" max="250" step="5" data-k="sat">
+<div class="row"><label>對比</label><b id="v_con"></b></div><input type="range" min="70" max="180" step="5" data-k="con">
+<div class="row"><label>面板 Gamma 曲線</label></div><div class="seg" data-seg="gam"><button data-v="0">預設</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div>
+<div class="row"><label>背景</label></div><div class="seg" data-seg="blk"><button data-v="1">純黑</button><button data-v="0">深灰</button></div></div>
+
+<div class="card"><h2>行為</h2>
+<div class="row"><label>用量到多少會緊張</label><b id="v_wpct"></b></div><input type="range" min="50" max="100" data-k="wpct">
+<div class="row"><label>哪幾頁會緊張</label></div>
+<div class="chk"><label><input type="checkbox" data-wp="0">第 1 頁</label><label><input type="checkbox" data-wp="1">第 2 頁</label><label><input type="checkbox" data-wp="2">第 3 頁</label><label><input type="checkbox" data-wp="3">第 4 頁</label></div>
+<div class="row"><label>閒置多久休眠（吉祥物睡覺＋螢幕變暗）</label><b id="v_slp"></b></div><input type="range" min="1" max="60" data-k="slp">
+<div class="row"><label>暗屏時按一下按鈕，亮多久</label><b id="v_wake"></b></div><input type="range" min="5" max="300" step="5" data-k="wake">
+<p class="note">螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。</p>
+<div class="row"><label>用量衝到 100% 時跳 GAME OVER</label></div>
+<div class="seg" data-seg="gov"><button data-v="1">開</button><button data-v="0">關</button><button class="btn" id="goTest" type="button">現在試一次</button></div>
+<div class="row"><label>畫面方向</label></div><div class="seg" data-seg="rot"><button data-v="1">正常</button><button data-v="3">上下顛倒</button></div></div>
+
+<div class="card"><h2>WiFi</h2>
+<p class="note">在宿舍：把筆電的「行動熱點」打開，頻段選 <b>2.4 GHz</b>（ESP32 只能連 2.4 GHz），再從下面選它。</p>
+<button class="btn" id="scan">掃描附近的 WiFi</button>
+<div id="nets"></div>
+<input type="text" id="ssid" placeholder="WiFi 名稱" autocomplete="off">
+<input type="password" id="pass" placeholder="WiFi 密碼">
+<button class="btn main" id="savewifi">儲存並連線</button>
+<p class="note" id="wifimsg"></p></div>
+
+<div class="card"><h2>韌體更新（不用插線）</h2>
+<p class="note">Arduino IDE：<b>草稿碼 → 匯出已編譯的二進位檔</b>（Sketch → Export Compiled Binary），在 claude_meter 資料夾的 <b>build</b> 裡找 <b>claude_meter.ino.bin</b> 選它。不要選 bootloader、partitions、merged 那幾個。</p>
+<p class="note warn" id="otaWarn" style="display:none">目前的 Partition Scheme 沒有更新用的空間：先用 USB 燒一次，Tools → Partition Scheme 選「Default 4MB with spiffs」。</p>
+<input type="file" id="otaFile" accept=".bin" style="display:none">
+<button class="btn main" id="otaBtn">選擇 .bin 並更新</button>
+<div class="prog" id="otaProg" style="display:none"><i></i></div>
+<p class="note" id="otaMsg"></p></div>
+
+<div class="card"><h2>開機預設連線方式</h2>
+<div class="seg" data-seg="mode"><button data-v="0">USB 有線</button><button data-v="1">WiFi</button></div>
+<p class="note">開機選單會先停在這個選項，8 秒沒按按鈕就用它。</p>
+<button class="btn" id="reboot">重新開機</button></div>
+</main>
+<div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mfps"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
+<div id="toast"></div>
+<script>
+// ===== 吉祥物轉檔（在瀏覽器裡跑）：GIF/PNG → 偵測像素格子 → 去背 → 對齊本體 → CMS1 壓縮格式 =====
+// 跟 pc/sprite2h.py 同一套做法，只是改成在網頁裡做，轉好直接上傳到 ESP32
+const MAXF = 24, TRANS = 0xF81F;
+
+// ---------- GIF 解碼（含透明、disposal、interlace） ----------
+function lzw(min, data, n) {
+  const out = new Uint8Array(n), prefix = new Int16Array(4096), suffix = new Uint8Array(4096), stk = new Uint8Array(4097);
+  const clear = 1 << min, eoi = clear + 1;
+  let size = min + 1, mask = (1 << size) - 1, next = eoi + 1, old = -1, first = 0, bits = 0, datum = 0, pi = 0, op = 0;
+  for (let i = 0; i < clear; i++) { prefix[i] = -1; suffix[i] = i; }
+  while (op < n) {
+    while (bits < size) { if (pi >= data.length) return out; datum |= data[pi++] << bits; bits += 8; }
+    let code = datum & mask; datum >>>= size; bits -= size;
+    if (code === clear) { size = min + 1; mask = (1 << size) - 1; next = eoi + 1; old = -1; continue; }
+    if (code === eoi) break;
+    if (old === -1) { if (code >= clear) break; out[op++] = suffix[code]; old = first = code; continue; }
+    const inCode = code; let sp = 0;
+    if (code >= next) { stk[sp++] = first; code = old; }
+    while (code >= clear) { if (sp >= 4096) return out; stk[sp++] = suffix[code]; code = prefix[code]; }
+    first = suffix[code]; stk[sp++] = first;
+    if (next < 4096) { prefix[next] = old; suffix[next] = first; next++; if ((next & mask) === 0 && next < 4096) { size++; mask = (1 << size) - 1; } }
+    while (sp > 0 && op < n) out[op++] = stk[--sp];
+    old = inCode;
+  }
+  return out;
+}
+function parseGIF(buf) {
+  const d = new Uint8Array(buf); let p = 0;
+  const u8 = () => d[p++], u16 = () => { const v = d[p] | d[p + 1] << 8; p += 2; return v; };
+  const blocks = () => { const parts = []; let n = 0, s; while ((s = d[p++])) { parts.push(d.subarray(p, p + s)); p += s; n += s; } const o = new Uint8Array(n); let k = 0; for (const q of parts) { o.set(q, k); k += q.length; } return o; };
+  if (String.fromCharCode(d[0], d[1], d[2]) !== 'GIF') throw new Error('不是 GIF');
+  p = 6; const W = u16(), H = u16(), f = u8(); u8(); u8();
+  let gct = null; if (f & 0x80) { const n = 2 << (f & 7); gct = d.subarray(p, p + 3 * n); p += 3 * n; }
+  const cv = new Uint8ClampedArray(W * H * 4), frames = [], delays = [];
+  let gce = { disp: 0, trans: -1, delay: 10 };
+  while (p < d.length) {
+    const b = u8();
+    if (b === 0x3B) break;
+    if (b === 0x21) { const lab = u8(), data = blocks(); if (lab === 0xF9 && data.length >= 4) gce = { disp: (data[0] >> 2) & 7, trans: data[0] & 1 ? data[3] : -1, delay: data[1] | data[2] << 8 }; continue; }
+    if (b !== 0x2C) break;
+    const ix = u16(), iy = u16(), iw = u16(), ih = u16(), pf = u8();
+    let ct = gct; if (pf & 0x80) { const n = 2 << (pf & 7); ct = d.subarray(p, p + 3 * n); p += 3 * n; }
+    const min = u8(), idx = lzw(min, blocks(), iw * ih);
+    const save = gce.disp === 3 ? cv.slice() : null;
+    const rows = [];
+    if (pf & 0x40) { for (const [s, st] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let y = s; y < ih; y += st) rows.push(y); }
+    else for (let y = 0; y < ih; y++) rows.push(y);
+    for (let r = 0; r < ih; r++) {
+      const y = iy + rows[r]; if (y >= H) continue;
+      for (let x = 0; x < iw; x++) {
+        const c = idx[r * iw + x], X = ix + x; if (c === gce.trans || X >= W || !ct || c * 3 + 2 >= ct.length) continue;
+        const o = (y * W + X) * 4; cv[o] = ct[c * 3]; cv[o + 1] = ct[c * 3 + 1]; cv[o + 2] = ct[c * 3 + 2]; cv[o + 3] = 255;
+      }
+    }
+    frames.push({ data: cv.slice(), width: W, height: H });
+    delays.push(gce.delay > 1 ? gce.delay * 10 : 100);
+    if (gce.disp === 2) for (let y = iy; y < Math.min(H, iy + ih); y++) for (let x = ix; x < Math.min(W, ix + iw); x++) cv.fill(0, (y * W + x) * 4, (y * W + x) * 4 + 4);
+    else if (save) cv.set(save);
+    gce = { disp: 0, trans: -1, delay: 10 };
+  }
+  if (!frames.length) throw new Error('GIF 裡沒有影格');
+  return { frames, delays };
+}
+
+// 透明的地方當成白底（之後會被去背），轉成 RGB float
+function toRGB(img) {
+  const n = img.width * img.height, a = new Float32Array(n * 3), s = img.data;
+  for (let i = 0; i < n; i++) { const al = s[i * 4 + 3] / 255; for (let c = 0; c < 3; c++) a[i * 3 + c] = s[i * 4 + c] * al + 255 * (1 - al); }
+  return { a, W: img.width, H: img.height };
+}
+
+// ---------- 偵測像素格子（pixgrid.detect） ----------
+function score(pos, w, s) {
+  let best = [0, 0], tot = 0; for (const v of w) tot += v;
+  const tol = Math.max(1.5, s * 0.06), lim = Math.min(80, pos.length);
+  for (let k = 0; k < lim; k++) {
+    const o = pos[k]; let acc = 0;
+    for (let i = 0; i < pos.length; i++) { let ph = (pos[i] - o) % s; if (ph < 0) ph += s; if (Math.min(ph, s - ph) <= tol) acc += w[i]; }
+    const sc = acc / tot; if (sc > best[0]) best = [sc, ((o % s) + s) % s];
+  }
+  return best;
+}
+function edgesOf({ a, W, H }) {
+  const res = {};
+  for (const axis of [1, 0]) {
+    const L = axis === 1 ? W : H, e = new Float64Array(Math.max(0, L - 1));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (axis === 1 && x < W - 1) { const i = (y * W + x) * 3, j = i + 3; e[x] += Math.abs(a[j] - a[i]) + Math.abs(a[j + 1] - a[i + 1]) + Math.abs(a[j + 2] - a[i + 2]); }
+      if (axis === 0 && y < H - 1) { const i = (y * W + x) * 3, j = i + W * 3; e[y] += Math.abs(a[j] - a[i]) + Math.abs(a[j + 1] - a[i + 1]) + Math.abs(a[j + 2] - a[i + 2]); }
+    }
+    let mx = 0; for (const v of e) mx = Math.max(mx, v);
+    const thr = mx * 0.25, P = [], Wt = [];
+    for (let i = 0; i < e.length; i++) if (e[i] > thr) { P.push(i + 1); Wt.push(e[i]); }
+    const kp = [], kw = [];
+    for (let i = 0; i < P.length; i++) {
+      if (i > 0 && P[i] - P[i - 1] <= 2 && Wt[i - 1] >= Wt[i]) continue;
+      if (i + 1 < P.length && P[i + 1] - P[i] <= 2 && Wt[i + 1] > Wt[i]) continue;
+      kp.push(P[i]); kw.push(Wt[i]);
+    }
+    res[axis] = [kp, kw];
+  }
+  return res;
+}
+// 已知格子大小 s：只算這一格的對齊位置（很快）
+function offsetsAt(res, s) {
+  return [res[1][0].length ? score(res[1][0], res[1][1], s)[1] : 0, res[0][0].length ? score(res[0][0], res[0][1], s)[1] : 0];
+}
+function detect(r, smin = 3) {
+  const { W, H } = r, res = edgesOf(r);
+  const cands = [];
+  if (res[1][0].length && res[0][0].length)
+    for (let s = smin; s < Math.min(W, H) / 6; s += 0.25) {
+      const [sx, ox] = score(res[1][0], res[1][1], s), [sy, oy] = score(res[0][0], res[0][1], s);
+      cands.push([(sx + sy) / 2, s, ox, oy]);
+    }
+  if (!cands.length) return [Math.max(1, Math.max(W, H) / 48), 0, 0, 0];
+  const good = cands.filter(c => c[0] >= 0.85);
+  const pick = good.length ? good.reduce((b, c) => c[1] > b[1] ? c : b) : cands.reduce((b, c) => c[0] > b[0] ? c : b);
+  return [pick[1], pick[2], pick[3], pick[0]];
+}
+function median(v) { v.sort((x, y) => x - y); const n = v.length; return n % 2 ? v[n >> 1] : (v[n / 2 - 1] + v[n / 2]) / 2; }
+function sample({ a, W, H }, s, ox, oy) {
+  const x0 = ox - Math.floor(ox / s) * s, y0 = oy - Math.floor(oy / s) * s, xs = [], ys = [];
+  for (let x = x0 + s / 2; x < W; x += s) xs.push(x);
+  for (let y = y0 + s / 2; y < H; y += s) ys.push(y);
+  const r = Math.max(1, Math.floor(s * 0.2)), gw = xs.length, gh = ys.length, out = new Uint8Array(gw * gh * 3);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const cy = Math.floor(ys[j]), cx = Math.floor(xs[i]), ch = [[], [], []];
+    for (let y = Math.max(0, cy - r); y <= Math.min(H - 1, cy + r); y++)
+      for (let x = Math.max(0, cx - r); x <= Math.min(W - 1, cx + r); x++)
+        for (let c = 0; c < 3; c++) ch[c].push(a[(y * W + x) * 3 + c]);
+    for (let c = 0; c < 3; c++) out[(j * gw + i) * 3 + c] = ch[c].length ? Math.floor(median(ch[c])) : 255;   // 跟 numpy 存進 uint8 一樣無條件捨去
+  }
+  return { g: out, gw, gh, xs, ys };
+}
+function paletteSnap(grids, maxc = 8, tol = 48) {
+  const cnt = new Map();
+  for (const { g } of grids) for (let i = 0; i < g.length; i += 3) { const k = (g[i] >> 2) << 12 | (g[i + 1] >> 2) << 6 | (g[i + 2] >> 2); cnt.set(k, (cnt.get(k) || 0) + 1); }
+  const order = [...cnt.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]), pal = [];
+  for (const [k] of order) {
+    const c = [((k >> 12) & 63) * 4 + 2, ((k >> 6) & 63) * 4 + 2, (k & 63) * 4 + 2];
+    if (pal.every(q => Math.abs(c[0] - q[0]) + Math.abs(c[1] - q[1]) + Math.abs(c[2] - q[2]) > tol)) pal.push(c);
+    if (pal.length >= maxc) break;
+  }
+  return grids.map(({ g }) => {
+    const o = new Uint8Array(g.length);
+    for (let i = 0; i < g.length; i += 3) {
+      let bi = 0, bd = 1e9;
+      for (let p = 0; p < pal.length; p++) { const dd = Math.abs(g[i] - pal[p][0]) + Math.abs(g[i + 1] - pal[p][1]) + Math.abs(g[i + 2] - pal[p][2]); if (dd < bd) { bd = dd; bi = p; } }
+      o[i] = pal[bi][0]; o[i + 1] = pal[bi][1]; o[i + 2] = pal[bi][2];
+    }
+    return o;
+  });
+}
+// 只去掉「從邊緣連過來的背景色」
+function keepMask(sg, W, H, bg, tol) {
+  const like = new Uint8Array(W * H), out = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) like[i] = Math.abs(sg[i * 3] - bg[0]) + Math.abs(sg[i * 3 + 1] - bg[1]) + Math.abs(sg[i * 3 + 2] - bg[2]) <= tol;
+  const st = [];
+  for (let y = 0; y < H; y++) st.push(y * W, y * W + W - 1);
+  for (let x = 0; x < W; x++) st.push(x, (H - 1) * W + x);
+  while (st.length) {
+    const i = st.pop(); if (!like[i] || out[i]) continue; out[i] = 1;
+    const x = i % W, y = (i / W) | 0;
+    if (x > 0) st.push(i - 1); if (x < W - 1) st.push(i + 1); if (y > 0) st.push(i - W); if (y < H - 1) st.push(i + W);
+  }
+  const m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = out[i] ? 0 : 1; return m;
+}
+// 最大的一塊 = 角色本體（8 方向相連）
+function largestPart(m, W, H) {
+  const seen = new Uint8Array(W * H); let best = null;
+  for (let i0 = 0; i0 < W * H; i0++) {
+    if (!m[i0] || seen[i0]) continue;
+    const comp = [], st = [i0]; seen[i0] = 1;
+    while (st.length) {
+      const i = st.pop(); comp.push(i); const x = i % W, y = (i / W) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy, j = yy * W + xx;
+        if (xx >= 0 && xx < W && yy >= 0 && yy < H && m[j] && !seen[j]) { seen[j] = 1; st.push(j); }
+      }
+    }
+    if (!best || comp.length > best.length) best = comp;
+  }
+  return best || [];
+}
+
+const rgb565 = (r, g, b) => ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+
+// frames: [{data,width,height}]（RGBA），delays: 每格毫秒
+function convert(frames, delays, opt = {}) {
+  const tol = opt.tol ?? 40, colors = opt.colors ?? 8;
+  // 太多格：平均挑 MAXF 格，被跳過的時間加到前一格，總長度不變
+  let idx = frames.map((_, i) => i);
+  if (frames.length > MAXF) idx = Array.from({ length: MAXF }, (_, i) => Math.round(i * (frames.length - 1) / (MAXF - 1)));
+  const ms = idx.map((v, k) => { let t = 0; const end = k + 1 < idx.length ? idx[k + 1] : frames.length; for (let q = v; q < end; q++) t += delays[q] || 100; return Math.max(20, Math.min(t, 5000)); });
+  const rgbs = idx.map(i => toRGB(frames[i]));
+  // 格子大小：挑幾格來偵測取中位數（夠準，又不會太慢）
+  const probe = rgbs.length <= 4 ? rgbs : [0, 1, 2, 3].map(k => rgbs[Math.round(k * (rgbs.length - 1) / 3)]);
+  const dets = probe.map(r => detect(r));
+  const s = median(dets.map(d => d[0]));
+  const grids = rgbs.map(r => { const [ox, oy] = offsetsAt(edgesOf(r), s); return sample(r, s, ox, oy); });
+  const snapped = paletteSnap(grids, Math.max(colors, 2));
+  // 背景色：四周最常出現的顏色
+  const bc = new Map();
+  grids.forEach(({ gw, gh }, f) => { const g = snapped[f]; const add = i => { const k = g[i * 3] << 16 | g[i * 3 + 1] << 8 | g[i * 3 + 2]; bc.set(k, (bc.get(k) || 0) + 1); };
+    for (let x = 0; x < gw; x++) { add(x); add((gh - 1) * gw + x); } for (let y = 0; y < gh; y++) { add(y * gw); add(y * gw + gw - 1); } });
+  let bk = 0, bn = -1; for (const [k, n] of bc) if (n > bn || (n === bn && k < bk)) { bk = k; bn = n; }
+  const bg = opt.noBg ? null : [bk >> 16 & 255, bk >> 8 & 255, bk & 255];
+  const items = grids.map(({ gw, gh, ys }, f) => {
+    const sg = snapped[f], m = bg ? keepMask(sg, gw, gh, bg, tol) : new Uint8Array(gw * gh).fill(1), body = largestPart(m, gw, gh);
+    if (!body.length) return null;
+    let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+    for (const i of body) { const x = i % gw, y = (i / gw) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    return { sg, m, gw, gh, bw: x1 - x0 + 1, bh: y1 - y0 + 1, cx: (x0 + x1 + 1) >> 1, bottom: y1 + 1, bottomPx: ys[y1] + s / 2 };
+  });
+  const valid = items.filter(Boolean);
+  if (!valid.length) throw new Error('找不到角色（整張都被當成背景了）');
+  const base = Math.max(...valid.map(it => it.bottomPx));
+  for (const it of valid) it.dy = Math.round((it.bottomPx - base) / s);
+  let bw = Math.max(...valid.map(it => it.bw)), bh = Math.max(...valid.map(it => it.bh));
+  const k = Math.max(1, Math.ceil(Math.max(bw, bh) / 48));          // 本體太大：每 k 格取 1 格
+  const pts = items.map(it => {
+    const P = []; if (!it) return P;
+    for (let j = 0; j < it.gh; j++) for (let i = 0; i < it.gw; i++) {
+      if (!it.m[j * it.gw + i]) continue;
+      const dx = i - it.cx, dy = j - it.bottom + it.dy;
+      if (dx % k || dy % k) continue;
+      const q = (j * it.gw + i) * 3;
+      P.push([dx / k, dy / k, rgb565(it.sg[q], it.sg[q + 1], it.sg[q + 2])]);
+    }
+    return P;
+  });
+  bw = Math.ceil(bw / k); bh = Math.ceil(bh / k);
+  // 畫布：包住所有格子的所有像素（本體＋特效），太遠的特效裁掉
+  let mnx = 0, mxx = 0, mny = 0, mxy = 0, clipped = 0;
+  const LX = 48, UY = 80, DY = 16;
+  for (const P of pts) for (const [dx, dy] of P) { if (dx < -LX || dx >= LX || dy < -UY || dy >= DY) continue; mnx = Math.min(mnx, dx); mxx = Math.max(mxx, dx + 1); mny = Math.min(mny, dy); mxy = Math.max(mxy, dy + 1); }
+  const w = mxx - mnx, h = mxy - mny, ax = -mnx, ay = -mny;
+  const out = pts.map(P => { const f = new Uint16Array(w * h).fill(TRANS); for (const [dx, dy, c] of P) { const X = dx + ax, Y = dy + ay; if (X >= 0 && X < w && Y >= 0 && Y < h) f[Y * w + X] = c === TRANS ? 0xF81E : c; else clipped++; } return f; });
+  return { w, h, ax, ay, bw, bh, ms, frames: out, gridPx: s, down: k, clipped, score: median(dets.map(d => d[3])) };
+}
+
+// ---------- CMS1 壓縮格式（RLE） ----------
+function encodeCMS(c) {
+  const F = c.frames.length, hdr = 12 + 2 * F + 4 * F, data = [], offs = [];
+  for (const f of c.frames) {
+    offs.push(data.length);
+    let i = 0;
+    while (i < f.length) {
+      let n = 1;
+      if (f[i] === TRANS) { while (i + n < f.length && f[i + n] === TRANS && n < 128) n++; data.push(0x80 | (n - 1)); }
+      else { while (i + n < f.length && f[i + n] === f[i] && n < 128) n++; data.push(n - 1, f[i] & 255, f[i] >> 8); }
+      i += n;
+    }
+  }
+  const b = new Uint8Array(hdr + data.length), dv = new DataView(b.buffer);
+  b.set([67, 77, 83, 49, c.w, c.h, F, 1, c.ax, c.ay, c.bw, c.bh]);
+  c.ms.forEach((m, k) => dv.setUint16(12 + 2 * k, m, true));
+  offs.forEach((o, k) => dv.setUint32(12 + 2 * F + 4 * k, o, true));
+  b.set(data, hdr);
+  return b;
+}
+function decodeCMS(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 12 || b[0] !== 67 || b[1] !== 77 || b[2] !== 83 || b[3] !== 49) throw new Error('格式不對');
+  const w = b[4], h = b[5], F = b[6], ax = b[8], ay = b[9], bw = b[10], bh = b[11], hdr = 12 + 6 * F, ms = [], frames = [];
+  for (let k = 0; k < F; k++) ms.push(dv.getUint16(12 + 2 * k, true));
+  for (let k = 0; k < F; k++) {
+    let p = hdr + dv.getUint32(12 + 2 * F + 4 * k, true), i = 0; const f = new Uint16Array(w * h);
+    while (i < w * h && p < b.length) { const t = b[p++]; if (t & 0x80) { const n = (t & 127) + 1; f.fill(TRANS, i, i + n); i += n; } else { const n = t + 1, c = b[p] | b[p + 1] << 8; p += 2; f.fill(c, i, i + n); i += n; } }
+    frames.push(f);
+  }
+  return { w, h, ax, ay, bw, bh, ms, frames };
+}
+
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let st={},timers={},busy=0;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(e.t);e.t=setTimeout(()=>e.style.opacity=0,2200)};
+const unit={bri:'%',sbr:'%',sat:'%',con:'%',zoom:'%',vch:'%',wpct:'%',slp:' 分',cx:'',oy:' px',tms:' ms',wake:' 秒'};
+async function api(path,opt){const r=await fetch(path,opt);return r.json()}
+function set(k,v){clearTimeout(timers[k]);busy++;timers[k]=setTimeout(async()=>{try{render(await api('/api/set?'+k+'='+v,{method:'POST'}))}catch(e){toast('連不上顯示器')}busy--},120)}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kb=n=>(n/1024).toFixed(n<10240?1:0)+' KB';
+const big=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
+const dur=t=>{const d=Math.floor(t/86400),h=Math.floor(t/3600)%24,m=Math.floor(t/60)%60;return (d?d+' 天 ':'')+h+' 小時 '+m+' 分'};
+function render(s){
+  st=s;
+  $$('input[type=range]').forEach(r=>{const k=r.dataset.k;if(!(k in s))return;if(document.activeElement!==r)r.value=s[k];$('#v_'+k).textContent=(k==='oy'&&s[k]>0?'+':'')+s[k]+unit[k]});
+  $$('[data-seg]').forEach(g=>g.querySelectorAll('button[data-v]').forEach(b=>b.classList.toggle('on',String(s[g.dataset.seg])===b.dataset.v)));
+  $$('[data-wp]').forEach(c=>c.checked=!!(s.wpg>>c.dataset.wp&1));
+  $$('[data-pg]').forEach(b=>b.classList.toggle('on',+b.dataset.pg===s.page));
+  $('#vchBox').style.display=s.vsw?'none':'';
+  $('#otaWarn').style.display=s.ota?'none':'';
+  const pc=s.pc?'已連線':(s.age?'離線（'+s.age+' 秒前）':'還沒連過');
+  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）':(s.ap?'設定熱點 '+esc(s.apName):'未連線'),'電腦',pc,
+    '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—','正在吃',s.proj?esc(s.proj):'沒有',
+    '累計 token',s.lt?big(s.lt):'—（電腦端還沒送）','GAME OVER',(s.goc||0)+' 次',
+    '運行時間',dur(s.up||0),'畫面',s.fps+' fps','記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
+}
+$$('input[type=range]').forEach(r=>r.addEventListener('input',()=>{const k=r.dataset.k;$('#v_'+k).textContent=(k==='oy'&&r.value>0?'+':'')+r.value+unit[k];set(k,r.value)}));
+$$('[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)set(g.dataset.seg,b.dataset.v)}));
+$$('[data-wp]').forEach(c=>c.addEventListener('change',()=>{let m=0;$$('[data-wp]').forEach(x=>{if(x.checked)m|=1<<x.dataset.wp});set('wpg',m)}));
+$$('[data-pg]').forEach(b=>b.addEventListener('click',()=>set('page',b.dataset.pg)));
+$('#goTest').addEventListener('click',async()=>{try{await api('/api/gameover',{method:'POST'});toast('看螢幕！')}catch(e){toast('連不上顯示器')}});
+
+// ---------- 吉祥物動作欄位 ----------
+const STATES=[['idle','待機','沒在用 token 的時候'],['work','工作中','正在吃 token'],['worry','緊張','用量超過下面設定的 %'],['sleep','睡覺','閒置太久或電腦沒開'],['look','東張西望','第 3 頁'],['down','倒地','5 小時或每週用到 100%（第 3 頁除外）']];
+const SLOTN=['主動作','花樣 2','花樣 3'];
+const anims={};   // 欄位名稱 → {clip, bmp[], f, t}
+let html='';
+for(const [k,n,d] of STATES){
+  html+='<h3>'+n+' <span class="note">'+k+'・'+d+'</span></h3><div class="slots">';
+  for(let v=1;v<=3;v++){const id=k+'_'+v;html+='<div class="slot" data-slot="'+id+'"><button class="x" title="刪除">✕</button><canvas width="84" height="84"></canvas><div class="t">'+SLOTN[v-1]+'</div><div class="i"></div><div class="pos"></div><div class="nudge"><button data-d="x-" title="往左">◀</button><button data-d="x+" title="往右">▶</button><button data-d="y-" title="往上">▲</button><button data-d="y+" title="往下">▼</button><button data-d="z-" title="縮小 10%">－</button><button data-d="z+" title="放大 10%">＋</button></div><div class="tbar"><button class="ok" type="button">儲存</button><button class="no" type="button">取消</button></div><input type="file" accept="image/gif,image/png,image/jpeg,image/webp" style="display:none"></div>'}
+  html+='</div>';
+}
+$('#slotBox').innerHTML=html;
+function frameBitmaps(c){
+  return c.frames.map(f=>{const cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;const x=cv.getContext('2d'),im=x.createImageData(c.w,c.h);
+    for(let i=0;i<f.length;i++){const v=f[i];if(v===0xF81F)continue;im.data[i*4]=(v>>11)*255/31;im.data[i*4+1]=(v>>5&63)*255/63;im.data[i*4+2]=(v&31)*255/31;im.data[i*4+3]=255}
+    x.putImageData(im,0,0);return cv});
+}
+function setAnim(id,clip){if(!clip){delete anims[id];return}anims[id]={clip,bmp:frameBitmaps(clip),f:0,t:performance.now()}}
+const pos={};
+let trial=null;      // 試播中：{id, x, y, z}
+const curPos=id=>trial&&trial.id===id?trial:(pos[id]||(pos[id]={x:0,y:0,z:100}));
+function showPos(id){const p=curPos(id),e=$('[data-slot="'+id+'"] .pos'),t=[];
+  if(p.x)t.push((p.x>0?'→':'←')+Math.abs(p.x));if(p.y)t.push((p.y>0?'↓':'↑')+Math.abs(p.y));if((p.z||100)!==100)t.push((p.z||100)+'%');
+  e.textContent=(trial&&trial.id===id?'試播中 ':'')+t.join(' ')}
+function markTrial(){for(const el of $$('.slot')){el.classList.toggle('trial',!!trial&&trial.id===el.dataset.slot);showPos(el.dataset.slot)}}
+function slotInfo(id,txt,cls){const e=$('[data-slot="'+id+'"] .i');e.textContent=txt;e.className='i'+(cls?' '+cls:'')}
+function tick(now){
+  for(const el of $$('.slot')){
+    const id=el.dataset.slot,a=anims[id],cv=el.querySelector('canvas'),x=cv.getContext('2d');
+    x.imageSmoothingEnabled=false;x.fillStyle='#0b0d10';x.fillRect(0,0,84,84);
+    el.classList.toggle('has',!!a);
+    if(!a){const base=id.slice(0,-2),any=[1,2,3].some(v=>anims[base+'_'+v]);x.fillStyle='#3a434f';x.font='12px sans-serif';x.textAlign='center';x.fillText(id.endsWith('_1')&&!any?'小橘狐':'（空）',42,46);continue}
+    const c=a.clip;let d=c.ms[a.f]||200;
+    while(now-a.t>=d){a.t+=d;a.f=(a.f+1)%c.frames.length;d=c.ms[a.f]||200;if(now-a.t>5000)a.t=now}
+    const sc=Math.max(1,Math.floor(Math.min(80/c.w,80/c.h))),w=c.w*sc,h=c.h*sc;
+    x.drawImage(a.bmp[a.f],(84-w)>>1,(84-h)>>1,w,h);
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+async function loadClips(){
+  try{
+    const r=await api('/api/clips');
+    if(r.trial&&(!trial||trial.id!==r.trial.slot)){             // 重新整理網頁前就在試播
+      trial={id:r.trial.slot,x:r.trial.x,y:r.trial.y,z:r.trial.z};
+      try{setAnim(trial.id,decodeCMS(await (await fetch('/m/trial.cms',{cache:'no-store'})).arrayBuffer()));anims[trial.id].bytes=-1}catch(e){}
+    }else if(!r.trial&&trial)trial=null;
+    markTrial();
+    $('#fsInfo').textContent=r.fs?'顯示器的儲存空間：已用 '+kb(r.fsu)+' / '+kb(r.fst):'顯示器的儲存空間沒有掛載成功，只能用小橘狐。';
+    for(const el of $$('.slot')){const id=el.dataset.slot,info=r.slots[id];
+      pos[id]=info?{x:info.x||0,y:info.y||0,z:info.z||100}:{x:0,y:0,z:100};showPos(id);
+      if(trial&&trial.id===id){slotInfo(id,'看螢幕，調好按儲存');continue}
+      if(!info){setAnim(id,null);slotInfo(id,'');continue}
+      if(anims[id]&&anims[id].bytes===info.b)continue;
+      try{const buf=await (await fetch('/m/'+id+'.cms',{cache:'no-store'})).arrayBuffer();setAnim(id,decodeCMS(buf));anims[id].bytes=info.b;slotInfo(id,info.n+' 格・'+kb(info.b))}
+      catch(e){slotInfo(id,'讀不到','err')}}
+  }catch(e){$('#fsInfo').textContent='讀不到吉祥物清單'}
+}
+async function readImage(file){
+  const head=new Uint8Array(await file.slice(0,6).arrayBuffer());
+  if(String.fromCharCode(...head.slice(0,3))==='GIF'){const g=parseGIF(await file.arrayBuffer());return g}
+  const bmp=await createImageBitmap(file),n=+$('#strip').value,fw=Math.floor(bmp.width/n),frames=[];
+  for(let i=0;i<n;i++){const cv=document.createElement('canvas');cv.width=fw;cv.height=bmp.height;const x=cv.getContext('2d');x.drawImage(bmp,-i*fw,0);frames.push(x.getImageData(0,0,fw,bmp.height))}
+  return {frames,delays:frames.map(()=>0)};
+}
+async function useFile(id,file){
+  if(!file)return;
+  if(trial&&trial.id!==id){toast('先把正在試播的 '+trial.id+' 儲存或取消');return}
+  slotInfo(id,'轉檔中…');busy++;
+  await new Promise(r=>setTimeout(r,30));
+  try{
+    const g=await readImage(file);
+    const c=convert(g.frames,g.delays);
+    if(g.delays.every(d=>!d))c.ms=c.ms.map(()=>0);          // 靜態圖：用顯示器預設的速度
+    const bytes=encodeCMS(c);
+    if(bytes.length>96*1024)throw new Error('轉完還是太大（'+kb(bytes.length)+'），換一張小一點或格數少一點的');
+    setAnim(id,c);slotInfo(id,'傳到顯示器…');
+    const fd=new FormData();fd.append('f',new Blob([bytes]),id+'.cms');
+    const r=await fetch('/api/clip?trial=1',{method:'POST',body:fd}),j=await r.json();
+    if(!r.ok||j.ok===0)throw new Error(j.err||'上傳失敗');
+    anims[id].bytes=-1;
+    trial={id,x:0,y:0,z:100};markTrial();
+    slotInfo(id,c.frames.length+' 格・'+kb(bytes.length)+'・看螢幕，調好按儲存',c.score<0.6?'warn':'');
+    openMirror();
+    if(c.score<0.6)toast('這張看起來不太像像素圖，邊緣可能會糊一點');else toast('螢幕正在試播 '+id+'，滿意就按「儲存」');
+    if(c.clipped)toast('有些離角色太遠的特效被裁掉了');
+  }catch(e){slotInfo(id,e.message||'轉檔失敗','err');toast(e.message||'轉檔失敗');if(!trial)delete anims[id];loadClips()}
+  busy--;
+}
+async function endTrial(save){
+  if(!trial)return;const id=trial.id;
+  try{const j=await api('/api/trial?do='+(save?'save':'cancel'),{method:'POST'});if(j.ok===0)throw new Error(j.err)}catch(e){toast(e.message||'連不上顯示器');return}
+  trial=null;delete anims[id];markTrial();toast(save?'已換上 '+id:'取消了，維持原本的');loadClips();
+}
+for(const el of $$('.slot')){
+  const id=el.dataset.slot,inp=el.querySelector('input');
+  el.addEventListener('click',e=>{if(e.target.closest('.x')||e.target.closest('.nudge')||e.target.closest('.tbar'))return;inp.click()});
+  el.querySelectorAll('.nudge button').forEach(b=>b.addEventListener('click',async e=>{
+    e.stopPropagation();const ax=b.dataset.d[0],up=b.dataset.d[1]==='+',p=curPos(id),tr=trial&&trial.id===id;
+    if(ax==='z')p.z=Math.max(50,Math.min(200,(p.z||100)+(up?10:-10)));else p[ax]=Math.max(-40,Math.min(40,(p[ax]||0)+(up?5:-5)));
+    showPos(id);openMirror();
+    try{await api('/api/set?g'+ax+'_'+(tr?'trial':id)+'='+p[ax],{method:'POST'});if(!tr)toast('螢幕播 '+id+' 6 秒，看'+(ax==='z'?'大小':'位置')+'對不對')}catch(err){toast('連不上顯示器')}}));
+  el.querySelector('.tbar .ok').addEventListener('click',e=>{e.stopPropagation();endTrial(true)});
+  el.querySelector('.tbar .no').addEventListener('click',e=>{e.stopPropagation();endTrial(false)});
+  inp.addEventListener('change',()=>{useFile(id,inp.files[0]);inp.value=''});
+  el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('drag')});
+  el.addEventListener('dragleave',()=>el.classList.remove('drag'));
+  el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('drag');useFile(id,e.dataTransfer.files[0])});
+  el.querySelector('.x').addEventListener('click',async e=>{e.stopPropagation();if(trial&&trial.id===id){endTrial(false);return}if(!confirm('刪掉 '+id+'？'))return;try{await api('/api/clip/del?slot='+id,{method:'POST'});setAnim(id,null);slotInfo(id,'');loadClips()}catch(e){toast('刪除失敗')}});
+}
+loadClips();
+
+// ---------- 即時畫面：一直跟顯示器要現在的畫面 ----------
+let mirrorOn=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function drawScreen(buf){
+  const b=new Uint8Array(buf);
+  if(b.length<8||b[0]!==83||b[1]!==67||b[2]!==82||b[3]!==49)return false;
+  const w=b[4],h=b[5],sw=b[6]&1,cv=$('#mcv'),x=cv.getContext('2d'),im=x.createImageData(w,h),d=im.data;
+  let p=8,i=0;const N=w*h;
+  const put=v=>{if(sw)v=((v&255)<<8)|(v>>8);const o=i*4;d[o]=(v>>11)*255/31;d[o+1]=(v>>5&63)*255/63;d[o+2]=(v&31)*255/31;d[o+3]=255;i++};
+  while(i<N&&p<b.length){const t=b[p++],n=(t&127)+1;
+    if(t&128){const v=b[p]|b[p+1]<<8;p+=2;for(let k=0;k<n&&i<N;k++)put(v)}
+    else for(let k=0;k<n&&i<N;k++){put(b[p]|b[p+1]<<8);p+=2}}
+  x.putImageData(im,0,0);return true;
+}
+async function mirrorLoop(){
+  let n=0,t0=performance.now();
+  while(mirrorOn){
+    if(busy){await sleep(300);continue}
+    try{const r=await fetch('/api/screen',{cache:'no-store'});if(!r.ok)throw 0;
+      if(drawScreen(await r.arrayBuffer())){n++;$('#mnote').textContent=''}
+      const dt=performance.now()-t0;if(dt>1500){$('#mfps').textContent=(n*1000/dt).toFixed(1)+' 張/秒';n=0;t0=performance.now()}
+    }catch(e){$('#mnote').textContent='讀不到畫面（顯示器韌體要 v8 以上）';await sleep(1500)}
+    await sleep(30);
+  }
+}
+function openMirror(){if(mirrorOn)return;mirrorOn=true;$('#mirror').style.display='';$('#mfps').textContent='';mirrorLoop()}
+$('#mclose').addEventListener('click',()=>{mirrorOn=false;$('#mirror').style.display='none'});
+$$('.mirrorBtn').forEach(b=>b.addEventListener('click',()=>mirrorOn?($('#mclose').click()):openMirror()));
+
+// ---------- WiFi ----------
+$('#scan').addEventListener('click',async()=>{$('#nets').innerHTML='<p class="note">掃描中…（約 3 秒）</p>';
+  try{const l=await api('/api/scan');$('#nets').innerHTML=l.map(n=>'<div class="net" data-s="'+esc(n.ssid)+'"><span>'+esc(n.ssid)+(n.lock?' 🔒':'')+'</span><span class="note">'+(n.rssi>-60?'強':n.rssi>-75?'中':'弱')+'</span></div>').join('')||'<p class="note">沒找到，確認熱點有開、是 2.4 GHz</p>';
+  $$('.net').forEach(d=>d.addEventListener('click',()=>{$('#ssid').value=d.dataset.s;$('#pass').focus()}))}catch(e){$('#nets').innerHTML='<p class="note">掃描失敗，再試一次</p>'}});
+$('#savewifi').addEventListener('click',async()=>{const ssid=$('#ssid').value.trim();if(!ssid){toast('先選或輸入 WiFi 名稱');return}
+  const b=new URLSearchParams({ssid,pass:$('#pass').value});
+  try{const j=await api('/api/wifi',{method:'POST',body:b});$('#wifimsg').textContent=j.msg||('已儲存，顯示器正在連「'+ssid+'」。連上後設定熱點會關掉，之後用 http://claude-meter.local 打開這頁。')}catch(e){$('#wifimsg').textContent='已送出；如果這頁斷線，代表顯示器已經切到新的 WiFi 了。'}});
+$('#reboot').addEventListener('click',async()=>{try{await api('/api/reboot',{method:'POST'})}catch(e){}toast('重新開機中…')});
+
+// ---------- 韌體更新 ----------
+$('#otaBtn').addEventListener('click',()=>$('#otaFile').click());
+$('#otaFile').addEventListener('change',async()=>{
+  const f=$('#otaFile').files[0];$('#otaFile').value='';if(!f)return;
+  const msg=t=>{$('#otaMsg').textContent=t};
+  const h=new Uint8Array(await f.slice(0,36).arrayBuffer());
+  if(/bootloader|partitions|merged/i.test(f.name)||f.size<100*1024||h[0]!==0xE9||h[32]!==0x32||h[33]!==0x54||h[34]!==0xCD||h[35]!==0xAB){msg('這個檔案不是韌體：要選 claude_meter.ino.bin');return}
+  if(!st.ota){msg('目前的 Partition Scheme 不支援網頁更新，先用 USB 燒一次（Default 4MB with spiffs）');return}
+  if(!confirm('要用「'+f.name+'」（'+kb(f.size)+'）更新韌體嗎？更新時不要拔電。'))return;
+  busy++;$('#otaBtn').disabled=true;$('#otaProg').style.display='';const bar=$('#otaProg i');
+  const fd=new FormData();fd.append('fw',f,f.name);
+  const x=new XMLHttpRequest();x.open('POST','/update?size='+f.size);
+  x.upload.onprogress=e=>{if(e.lengthComputable&&!APP){const p=e.loaded/e.total*100;bar.style.width=p+'%';msg('上傳中 '+p.toFixed(0)+'%')}};
+  let pt=null,fin=false;if(APP)pt=setInterval(async()=>{try{const g=await api('/app/progress');if(g.total&&!fin){const p=g.done/g.total*100;bar.style.width=p+'%';msg('傳送到顯示器 '+p.toFixed(0)+'%'+(g.usb?'（USB 比較慢，大約 2～3 分鐘）':''))}}catch(e){}},700);
+  x.addEventListener('loadend',()=>{fin=true;pt&&clearInterval(pt)});
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}
+    if(x.status===200&&j.ok){bar.style.width='100%';msg('更新完成！顯示器正在重新開機，大約 10 秒後重新整理這頁。');setTimeout(()=>location.reload(),12000)}
+    else{msg('更新失敗：'+(j.err||x.status));$('#otaBtn').disabled=false;busy--}};
+  x.onerror=()=>{msg('連線中斷：如果螢幕顯示 100% 並重新開機，代表其實已經更新好了。');$('#otaBtn').disabled=false;busy--};
+  x.send(fd);msg('上傳中…');
+});
+
+async function poll(){if(!busy){try{const r=await fetch('/api/state');const j=await r.json();if(r.ok)render(j);else if(APP)$('#stat').innerHTML='<span>顯示器</span><span class="warn">'+esc(j.err||'沒有連上')+'</span>'}catch(e){}}setTimeout(poll,3000)}
+poll();
+
+// ---------- 在電腦 App 裡打開時：多一張「電腦端」卡片 ----------
+let APP=false,logN=0;
+async function appTick(){
+  try{
+    const s=await api('/app/status');
+    const u=s.usage,p=s.projects||[];
+    $('#appStat').innerHTML=['顯示器',esc(s.link),'5 小時 / 每週',u?u.u5.toFixed(0)+'% / '+u.uw.toFixed(0)+'%':'—',
+      '正在吃',p.length?esc(p[0][0])+'（'+esc(p[0][1])+'）'+p[0][2].toLocaleString()+' tok/min':(s.ce?'App / 網頁版':'沒有'),
+      '累計 token',s.lt?s.lt.toLocaleString()+(s.lt_ready?'':'（計算中…）'):'—','登入',esc(s.login),'下次更新',esc(s.next)].map(t=>'<span>'+t+'</span>').join('');
+    if(document.activeElement!==$('#ufast')){$('#ufast').value=s.cfg.usage_fast;$('#v_ufast').textContent=s.cfg.usage_fast+' 秒'}
+    $$('#autoSeg button').forEach(b=>b.classList.toggle('on',String(+s.cfg.autostart)===b.dataset.a));
+    $('#appLink').textContent=s.url||'';
+    const l=await api('/app/log?since='+logN);
+    if(l.lines.length){const box=$('#appLog'),stick=box.scrollTop+box.clientHeight>=box.scrollHeight-8;box.textContent+=l.lines.join('');if(box.textContent.length>60000)box.textContent=box.textContent.slice(-40000);if(stick)box.scrollTop=box.scrollHeight}
+    logN=l.n;
+  }catch(e){}
+  setTimeout(appTick,1000);
+}
+(async()=>{try{const r=await fetch('/app/status');if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))return;const j=await r.json();if(!j.app)return;
+  APP=true;$('#appCard').style.display='';document.title='Claude 用量顯示器';
+  $('header').textContent='Claude 用量顯示器';
+  const act=a=>fetch('/app/do?a='+a,{method:'POST'});
+  $('#appPoll').addEventListener('click',()=>{act('poll');toast('馬上更新用量')});
+  $('#appLogin').addEventListener('click',()=>act('login'));
+  $('#appFolder').addEventListener('click',()=>act('folder'));
+  let ft=null;$('#ufast').addEventListener('input',e=>{$('#v_ufast').textContent=e.target.value+' 秒';clearTimeout(ft);ft=setTimeout(()=>fetch('/app/set?usage_fast='+e.target.value,{method:'POST'}),600)});
+  $$('#autoSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?autostart='+b.dataset.a,{method:'POST'})));
+  // 編譯韌體
+  let fwT=null;
+  async function fwPoll(){
+    try{const b=await api('/app/build');
+      $('#fwMsg').textContent=b.msg||'';$('#fwMsg').className='note'+(b.state==='error'?' err':'');
+      $('#fwTail').textContent=b.state==='error'?b.tail.join('\n'):'';
+      const run=b.state==='compiling'||b.state==='uploading';
+      $('#fwBuild').disabled=$('#fwOnly').disabled=run;
+      const pr=$('#fwProg');pr.style.display=run?'':'none';
+      if(b.state==='uploading'&&b.progress.total)pr.firstChild.style.width=(b.progress.done/b.progress.total*100)+'%';
+      else if(b.state==='compiling')pr.firstChild.style.width=(30+20*Math.sin(Date.now()/600))+'%';
+      if(run)fwT=setTimeout(fwPoll,800);else{busy=Math.max(0,busy-(fwT?1:0));fwT=null;if(b.state==='done')toast(b.msg)}
+    }catch(e){fwT=setTimeout(fwPoll,1500)}
+  }
+  const fwGo=async flash=>{
+    if(flash&&!confirm('要編譯目前資料夾裡的程式，然後直接更新顯示器嗎？更新時不要拔電。'))return;
+    const r=await (await fetch('/app/build?flash='+(flash?1:0),{method:'POST'})).json();
+    if(!r.ok){toast(r.err||'沒辦法開始');return}
+    busy++;fwT=1;fwPoll();
+  };
+  $('#fwBuild').addEventListener('click',()=>fwGo(true));
+  $('#fwOnly').addEventListener('click',()=>fwGo(false));
+  appTick();
+}catch(e){}})();
+}
+</script></body></html>

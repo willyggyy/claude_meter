@@ -1,0 +1,20 @@
+# 打包和編譯產物
+pc/ClaudeMeter.exe
+pc/build/
+pc/dist/
+pc/*.spec
+pc/firmware_bundle/
+pc/firmware_cache/
+build/
+firmware/
+__pycache__/
+# 每台電腦自己的資料（設定、快取、記錄、內建視窗資料）
+pc/app_settings.json
+pc/usage_cache.json
+pc/meter_log.txt
+pc/flash_selftest.txt
+pc/webview_data/
+# 舊版吉祥物檔（韌體已不讀取，1.4 MB）
+mascot.h
+mascot_preview.png
+mascot_sheet.png

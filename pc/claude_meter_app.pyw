@@ -1,0 +1,731 @@
+"""
+ClaudeMeter — Claude 用量顯示器的電腦端 App
+  * 右下角系統匣小圖示，在背景把用量送給 ESP32（USB 或 WiFi 都會自動找）
+  * 視窗 = 顯示器的整個設定網頁（換 GIF、字型、轉場、WiFi、韌體更新…）＋ 電腦端狀態和記錄
+    - 顯示器連 WiFi：App 幫你轉給 ESP32
+    - 只有插 USB 線：App 透過 USB 線呼叫 ESP32 的同一套功能（韌體 v7 以上）
+  * 關掉視窗只是縮到右下角；要真的結束：右下角圖示按右鍵 →「結束」
+  * 可以設定開機自動啟動；叫 Claude Code 續期登入時不會跳出任何視窗
+
+打包成 exe：雙擊 build_app.bat（會產生 ClaudeMeter.exe）
+直接跑：pythonw claude_meter_app.pyw
+"""
+import io
+import json
+import os
+import queue
+import re
+import shutil
+import tempfile
+import zipfile
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+from datetime import datetime
+from email.parser import BytesParser
+from email.policy import default as email_policy
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+FROZEN = getattr(sys, "frozen", False)
+BASE = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
+RES = Path(getattr(sys, "_MEIPASS", BASE))          # 打包在 exe 裡面的檔案（設定網頁）
+APP_CFG = BASE / "app_settings.json"
+LOG_FILE = BASE / "meter_log.txt"
+SINGLE_PORT = 47811
+WEB_PORT = 47812
+VERSION = "v1.17"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+
+# ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
+LOG_LINES, LOG_LOCK = [], threading.Lock()
+LOG_BASE = [0]            # 已經丟掉的行數（只留最後 2000 行）
+
+
+class LogWriter(io.TextIOBase):
+    def __init__(self):
+        self.f = None
+        try:
+            if LOG_FILE.exists() and LOG_FILE.stat().st_size > 1_000_000:
+                LOG_FILE.unlink()
+            self.f = open(LOG_FILE, "a", encoding="utf-8")
+        except OSError:
+            pass
+
+    def write(self, s):
+        if s:
+            with LOG_LOCK:
+                LOG_LINES.append(s)
+                if len(LOG_LINES) > 2000:
+                    del LOG_LINES[:500]
+                    LOG_BASE[0] += 500
+            if self.f:
+                try:
+                    self.f.write(s)
+                    self.f.flush()
+                except OSError:
+                    pass
+        return len(s or "")
+
+    def flush(self):
+        pass
+
+
+if "--make-icon" not in sys.argv:
+    sys.stdout = sys.stderr = LogWriter()
+
+
+# ---------------------------------------------------------------- 小橘狐圖示（原創角色）
+FOX = [
+    "..D..........D..", ".DOD........DOD.", ".DPOD......DOPD.", ".DPOODDDDDDOOPD.",
+    ".DOOOOOOOOOOOOD.", "DOOEOOOOOOOOEOOD", "DOOEOOOOOOOOEOOD", "DOWWOOOOOOOOWWOD",
+    ".DWWWWWNNWWWWWD.", "..DWWWWWWWWWWD..", "...DDDOOOODDD...", "....DOWWWWOD.DD.",
+    "...DOOWWWWOODOOD", "...DOOWWWWOODOWD", "...DOOOOOOOOODD.", "....DDDD.DDDD...",
+]
+PAL = {"O": (232, 131, 58), "D": (58, 31, 20), "W": (255, 243, 230), "E": (27, 16, 16), "N": (42, 21, 16), "P": (244, 169, 160)}
+
+
+def fox_image(size=64, level=None):
+    """level：5 小時用量 %，在圖示底下畫一條小進度條（綠 / 黃 / 紅）"""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, row in enumerate(FOX):
+        for x, c in enumerate(row):
+            if c != ".":
+                im.putpixel((x, y), PAL[c] + (255,))
+    im = im.resize((size, size), Image.NEAREST)
+    if level is not None:
+        d = ImageDraw.Draw(im)
+        h = max(4, size // 8)
+        col = (61, 220, 132) if level < 60 else (255, 176, 32) if level < 85 else (255, 77, 77)
+        d.rectangle([0, size - h, size - 1, size - 1], fill=(20, 22, 26, 255))
+        d.rectangle([0, size - h, max(1, int(size * min(level, 100) / 100)) - 1, size - 1], fill=col + (255,))
+    return im
+
+
+if "--make-icon" in sys.argv:              # build_app.bat 用：產生 exe 的圖示
+    imgs = [fox_image(s) for s in (16, 24, 32, 48, 64, 128, 256)]
+    imgs[-1].save(BASE / "claude_meter.ico", sizes=[(i.width, i.height) for i in imgs])
+    print("icon ok")
+    sys.exit(0)
+
+
+# ---------------------------------------------------------------- 只能開一個
+def single_instance():
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", SINGLE_PORT))
+        s.listen(2)
+        return s
+    except OSError:                         # 已經有一個在跑：叫它把視窗打開，自己結束
+        try:
+            c = socket.create_connection(("127.0.0.1", SINGLE_PORT), timeout=1)
+            c.sendall(b"SHOW\n")
+            c.close()
+        except OSError:
+            pass
+        sys.exit(0)
+
+
+# ---------------------------------------------------------------- App 設定
+DEFAULT_CFG = {"autostart": True, "usage_fast": 60, "usage_every": 300, "first_run": True}
+
+
+def load_cfg():
+    c = dict(DEFAULT_CFG)
+    try:
+        c.update(json.loads(APP_CFG.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+    return c
+
+
+def save_cfg(c):
+    try:
+        APP_CFG.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------- 開機自動啟動（目前使用者的啟動清單，不用管理員權限）
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def launch_cmd():
+    if FROZEN:
+        return f'"{sys.executable}" --hidden'
+    pyw = Path(sys.executable).with_name("pythonw.exe")
+    return f'"{pyw if pyw.exists() else sys.executable}" "{Path(__file__).resolve()}" --hidden'
+
+
+def set_autostart(on):
+    if os.name != "nt":
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            if on:
+                winreg.SetValueEx(k, "ClaudeMeter", 0, winreg.REG_SZ, launch_cmd())
+            else:
+                try:
+                    winreg.DeleteValue(k, "ClaudeMeter")
+                except FileNotFoundError:
+                    pass
+        return True
+    except OSError as e:
+        print(f"設定開機啟動失敗：{e}")
+        return False
+
+
+# ---------------------------------------------------------------- 背景：送資料給顯示器
+class Worker:
+    def __init__(self, cm, cfg, extra):
+        self.cm, self.cfg, self.extra = cm, cfg, extra
+        self.stop = threading.Event()
+        self.thread = None
+
+    def start(self):
+        self.stop = threading.Event()
+        args = ["--usage-fast", str(self.cfg["usage_fast"]), "--usage-every", str(self.cfg["usage_every"])] + self.extra
+        stop = self.stop
+
+        def run():
+            while not stop.is_set():
+                try:
+                    self.cm.main(args, stop)
+                except SystemExit:
+                    pass
+                except Exception as e:
+                    print(f"[{datetime.now():%H:%M:%S}] 發生錯誤：{e}，5 秒後重新開始")
+                stop.wait(5)
+        self.thread = threading.Thread(target=run, daemon=True)
+        self.thread.start()
+
+    def restart(self):
+        self.stop.set()
+        if self.thread:
+            self.thread.join(8)
+        print(f"[{datetime.now():%H:%M:%S}] 套用新的更新頻率")
+        self.start()
+
+
+# ---------------------------------------------------------------- 本機網頁伺服器：設定網頁 + 轉給顯示器
+def settings_page():
+    for p in (RES / "settings_page.html", BASE / "settings_page.html"):
+        if p.exists():
+            return p.read_bytes()
+    return "<h1>找不到 settings_page.html</h1>".encode()
+
+
+def parse_multipart(body, ctype):
+    msg = BytesParser(policy=email_policy).parsebytes(b"Content-Type: " + ctype.encode() + b"\r\n\r\n" + body)
+    for part in msg.iter_parts():
+        if part.get_filename():
+            return part.get_filename(), part.get_payload(decode=True)
+    return None, None
+
+
+# ---------------------------------------------------------------- 編譯韌體：用 Arduino IDE 內建的編譯器（你電腦上的 TFT_eSPI 設定）
+SKETCH_FILES = ["claude_meter.ino", "meter.cpp", "web_page.h", "fox_sprites.h", "fonts_gen.h"]
+FQBN = "esp32:esp32:esp32:PartitionScheme=default"       # ESP32 Dev Module、Default 4MB with spiffs（有 OTA）
+
+
+CLI_REL = Path("resources") / "app" / "lib" / "backend" / "resources" / "arduino-cli.exe"
+
+
+def arduino_roots():
+    """Arduino IDE 2 可能裝的地方（每人安裝版通常是 AppData\\Local\\Programs\\arduino-ide）"""
+    roots = []
+    la = os.environ.get("LOCALAPPDATA")
+    if la:
+        roots.append(Path(la) / "Programs")
+    for k in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"):
+        if os.environ.get(k):
+            roots.append(Path(os.environ[k]))
+    for d in "CDEF":                               # 裝在其他磁碟
+        roots.append(Path(f"{d}:/Program Files"))
+        roots.append(Path(f"{d}:/"))
+    return roots
+
+
+def find_arduino_cli():
+    env = os.environ.get("CLAUDEMETER_ARDUINO_CLI")
+    if env and Path(env).exists():
+        return env
+    seen = set()
+    for root in arduino_roots():
+        try:
+            kids = [c for c in root.iterdir() if c.is_dir() and "arduino" in c.name.lower()]
+        except OSError:
+            continue
+        for c in kids:                             # arduino-ide、Arduino IDE、Arduino IDE 2…
+            if c in seen:
+                continue
+            seen.add(c)
+            exe = c / CLI_REL
+            if exe.exists():
+                return str(exe)
+    return shutil.which("arduino-cli")
+
+
+def sketch_dir():
+    for d in (BASE.parent, BASE):
+        if (d / "claude_meter.ino").exists() and (d / "meter.cpp").exists():
+            return d
+    return None
+
+
+class App:
+    def __init__(self, cm, cfg, worker):
+        self.cm, self.cfg, self.worker = cm, cfg, worker
+        self.progress = {"done": 0, "total": 0, "usb": False}
+        self.url = ""
+        self.restart_timer = None
+        self.build = {"state": "idle", "msg": "", "lines": [], "bin": "", "ver": ""}
+        self.build_lock = threading.Lock()
+
+    # ---- 編譯 → 存 .bin 和原始碼 → （要的話）直接用 OTA 更新 ----
+    def start_build(self, flash):
+        if not self.build_lock.acquire(blocking=False):
+            return False
+        threading.Thread(target=self._build, args=(flash,), daemon=True).start()
+        return True
+
+    def _build(self, flash):
+        b = self.build
+        b.update(state="compiling", msg="準備中…", lines=[], bin="", ver="")
+
+        def say(t):
+            b["lines"].append(t)
+            del b["lines"][:-200]
+            print(f"[韌體] {t}")
+        try:
+            src = sketch_dir()
+            if not src:
+                raise RuntimeError("找不到 claude_meter.ino（ClaudeMeter.exe 要放在 claude_meter\\pc 資料夾裡）")
+            cli = find_arduino_cli()
+            if not cli:
+                raise RuntimeError("找不到 Arduino IDE 的編譯器（arduino-cli.exe）。找過：" +
+                                   "、".join(str(r) for r in arduino_roots()[:3]) + " 底下名稱有 arduino 的資料夾")
+            m = re.search(r'#define\s+FW_VERSION\s+"([^"]+)"', (src / "meter.cpp").read_text(encoding="utf-8", errors="replace"))
+            ver = m.group(1) if m else "dev"
+            b["ver"] = ver
+            # 中文路徑有時候會讓編譯器出問題：複製到暫存資料夾（英文路徑）再編
+            work = Path(tempfile.gettempdir()) / "claude_meter_build"
+            sk = work / "claude_meter"
+            shutil.rmtree(sk, ignore_errors=True)
+            sk.mkdir(parents=True, exist_ok=True)
+            for f in SKETCH_FILES:
+                shutil.copy2(src / f, sk / f)
+            out = work / "out"                         # 留著：下次只重編改過的部分，比較快
+            args = [cli, "compile", "--fqbn", FQBN, "--build-path", str(out), str(sk)]
+            cfg = Path.home() / ".arduinoIDE" / "arduino-cli.yaml"
+            if cfg.exists():                           # 用 Arduino IDE 的設定：找得到你裝的板子和函式庫
+                args[1:1] = ["--config-file", str(cfg)]
+            b["msg"] = f"編譯 {ver} 中…（第一次大約 2～4 分鐘，之後會快很多）"
+            say(f"開始編譯 {ver}（編譯器：{cli}）")
+            p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=cm_no_window(),
+                                 encoding="utf-8", errors="replace")
+            for line in p.stdout:
+                line = line.rstrip()
+                if line:
+                    b["lines"].append(line)
+                    del b["lines"][:-200]
+                    if "Sketch uses" in line or "草稿碼" in line or "error" in line.lower():
+                        say(line)
+            if p.wait() != 0:
+                raise RuntimeError("編譯失敗，看下面的訊息")
+            binf = out / "claude_meter.ino.bin"
+            if not binf.exists():
+                raise RuntimeError("編譯完了但找不到 .bin")
+            # 輸出：firmware\claude_meter_v1.17.bin ＋ 同一版的原始碼
+            fw = src / "firmware"
+            fw.mkdir(exist_ok=True)
+            dst = fw / f"claude_meter_{ver}.bin"
+            shutil.copy2(binf, dst)
+            with zipfile.ZipFile(fw / f"claude_meter_{ver}_source.zip", "w", zipfile.ZIP_DEFLATED) as z:
+                for f in SKETCH_FILES:
+                    z.write(src / f, f"claude_meter/{f}")
+            b["bin"] = str(dst)
+            say(f"已輸出 {dst.name}（{dst.stat().st_size // 1024} KB）和原始碼 zip，在 firmware 資料夾")
+            if not flash:
+                b.update(state="done", msg=f"完成：firmware\\{dst.name}")
+                return
+            b.update(state="uploading", msg="傳到顯示器…")
+            data = dst.read_bytes()
+            bd = "----claudemeter"
+            body = (f"--{bd}\r\nContent-Disposition: form-data; name=\"fw\"; filename=\"{dst.name}\"\r\n"
+                    f"Content-Type: application/octet-stream\r\n\r\n").encode() + data + f"\r\n--{bd}--\r\n".encode()
+            code, _, resp = self.device("POST", f"/update?size={len(data)}", body, f"multipart/form-data; boundary={bd}")
+            try:
+                j = json.loads(resp.decode("utf-8", "replace"))
+            except ValueError:
+                j = {}
+            if code != 200 or not j.get("ok"):
+                raise RuntimeError("更新失敗：" + (j.get("err") or f"錯誤 {code}"))
+            say(f"顯示器已更新到 {ver}，正在重新開機")
+            b.update(state="done", msg=f"顯示器已更新到 {ver}，正在重新開機（約 10 秒）")
+        except Exception as e:
+            b.update(state="error", msg=str(e))
+            print(f"[韌體] {e}")
+        finally:
+            self.build_lock.release()
+
+    # ---- 轉給顯示器：WiFi 有連就走網路，否則走 USB 線 ----
+    def device(self, method, path, body, ctype):
+        cm = self.cm
+        ip = cm.STATUS.get("wifi")
+        is_up = method == "POST" and path.split("?")[0] in ("/api/clip", "/update")
+        if ip:
+            try:
+                req = urllib.request.Request(f"http://{ip}{path}", data=body if method == "POST" else None, method=method,
+                                             headers={"Content-Type": ctype} if ctype else {})
+                if is_up:
+                    self.progress = {"done": 0, "total": len(body or b""), "usb": False}
+                with urllib.request.urlopen(req, timeout=180 if is_up else 15) as r:
+                    data = r.read()
+                    if is_up:
+                        self.progress["done"] = self.progress["total"]
+                    return r.status, r.headers.get("Content-Type", "application/json"), data
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers.get("Content-Type", "application/json"), e.read()
+            except Exception:
+                pass                                         # WiFi 不通：試 USB
+        usb = cm.LINKS.get("usb")
+        if usb and usb.is_open():
+            try:
+                p = path
+                if is_up:
+                    fname, data = parse_multipart(body or b"", ctype or "")
+                    if data is None:
+                        return 400, "application/json", b'{"ok":0,"err":"no file"}'
+                    if path.startswith("/api/clip"):
+                        q = urllib.parse.parse_qs(urllib.parse.urlparse(path).query)
+                        p = "/api/clip?slot=" + urllib.parse.quote(Path(fname).stem) + ("&trial=1" if q.get("trial") == ["1"] else "")
+                    else:
+                        p = f"/update?size={len(data)}"
+                    self.progress = {"done": 0, "total": len(data), "usb": True}
+
+                    def prog(done, total):
+                        self.progress["done"] = done
+                    code, resp = usb.rpc("POST", p, data, progress=prog)
+                else:
+                    if method == "POST" and body and path.startswith("/api/wifi"):
+                        p = path.split("?")[0] + "?" + body.decode("utf-8", "replace")   # 表單內容改放網址參數
+                    code, resp = usb.rpc(method, p, timeout=30 if p.startswith("/api/scan") else 10)
+                binary = path.startswith(("/m/", "/api/screen")) and code == 200
+                return code, "application/octet-stream" if binary else "application/json", resp
+            except Exception as e:
+                return 504, "application/json", json.dumps({"ok": 0, "err": str(e)}, ensure_ascii=False).encode()
+        msg = "顯示器沒有連上：插上 USB 線，或讓顯示器跟電腦在同一個 WiFi"
+        return 503, "application/json", json.dumps({"ok": 0, "err": msg}, ensure_ascii=False).encode()
+
+    # ---- 電腦端狀態 ----
+    def status(self):
+        S, now = self.cm.STATUS, time.time()
+        if S.get("usb"):
+            link = f"USB {S['usb']}" + (f"＋WiFi {S['wifi']}" if S.get("wifi") else "")
+        elif S.get("wifi"):
+            link = f"WiFi {S['wifi']}"
+        else:
+            link = "尋找中…（插 USB 線，或同一個 WiFi）"
+        exp = S.get("exp")
+        if S.get("demo"):
+            login = "展示模式"
+        elif exp:
+            login = f"有效，到 {datetime.fromtimestamp(exp):%m/%d %H:%M}" if exp > now else "已過期（會自動續期；一直不行就按「登入 Claude」）"
+        else:
+            login = "找不到登入資料（按「登入 Claude」）"
+        nu, iv = S.get("next_usage"), S.get("interval")
+        nxt = "—"
+        if nu:
+            left = int(max(0, nu - now))
+            mode = "使用中" if iv and iv < self.cfg["usage_every"] else "閒置"
+            nxt = (f"{left // 60} 分 {left % 60} 秒後" if left >= 60 else f"{left} 秒後") + f"（{mode}，每 {iv} 秒）"
+            if S.get("blocked"):
+                nxt += "　被限流，等一下"
+        return {"app": 1, "ver": VERSION, "link": link, "usage": S.get("usage"), "projects": S.get("projects") or [],
+                "ce": S.get("ce") or 0, "lt": S.get("lt"), "lt_ready": S.get("lt_ready"), "login": login, "next": nxt,
+                "cfg": {"usage_fast": self.cfg["usage_fast"], "autostart": bool(self.cfg.get("autostart"))}, "url": self.url}
+
+    def set_cfg(self, q):
+        if "usage_fast" in q:
+            v = max(30, min(300, int(q["usage_fast"])))
+            if v != self.cfg["usage_fast"]:
+                self.cfg["usage_fast"] = v
+                save_cfg(self.cfg)
+                if self.restart_timer:
+                    self.restart_timer.cancel()
+                self.restart_timer = threading.Timer(1.0, self.worker.restart)
+                self.restart_timer.start()
+        if "autostart" in q:
+            self.cfg["autostart"] = q["autostart"] == "1"
+            save_cfg(self.cfg)
+            if set_autostart(self.cfg["autostart"]):
+                print(f"[{datetime.now():%H:%M:%S}] 開機自動啟動：{'開' if self.cfg['autostart'] else '關'}")
+
+    def action(self, a):
+        if a == "poll":
+            self.cm.STATUS["poll_now"] = True
+            print(f"[{datetime.now():%H:%M:%S}] 馬上更新用量…")
+        elif a == "login" and os.name == "nt":
+            bat = BASE / "login_claude.bat"
+            if bat.exists():
+                os.startfile(str(bat))                      # 登入要你自己操作，這個會開視窗
+            else:
+                subprocess.Popen('start "Claude 登入" cmd /k claude auth login', shell=True)
+        elif a == "folder" and os.name == "nt":
+            os.startfile(str(BASE))
+        elif a == "browser":
+            webbrowser.open(self.url)
+
+
+def cm_no_window():
+    return 0x08000000 if os.name == "nt" else 0
+
+
+def make_handler(app):
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):
+            pass
+
+        def send(self, code, ctype, data, extra=None):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def j(self, obj, code=200):
+            self.send(code, "application/json", json.dumps(obj, ensure_ascii=False).encode())
+
+        def body(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            return self.rfile.read(n) if n else b""
+
+        def route(self, method):
+            u = urllib.parse.urlparse(self.path)
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+            body = self.body() if method == "POST" else None
+            if u.path == "/":
+                return self.send(200, "text/html; charset=utf-8", settings_page())
+            if u.path == "/favicon.ico":
+                b = io.BytesIO()
+                fox_image(32).save(b, "PNG")
+                return self.send(200, "image/png", b.getvalue())
+            if u.path == "/app/status":
+                return self.j(app.status())
+            if u.path == "/app/log":
+                since = int(q.get("since", 0))
+                with LOG_LOCK:
+                    start = max(0, since - LOG_BASE[0])
+                    lines, n = LOG_LINES[start:], LOG_BASE[0] + len(LOG_LINES)
+                return self.j({"n": n, "lines": lines})
+            if u.path == "/app/progress":
+                return self.j(app.progress)
+            if u.path == "/app/build":
+                if method == "POST":
+                    ok = app.start_build(q.get("flash", "1") == "1")
+                    return self.j({"ok": int(ok), "err": "" if ok else "已經在編譯了"})
+                b = dict(app.build)
+                b["tail"] = b.pop("lines")[-6:]
+                b["progress"] = app.progress
+                b["cli"] = bool(find_arduino_cli())
+                return self.j(b)
+            if u.path == "/app/set":
+                app.set_cfg(q)
+                return self.j({"ok": 1})
+            if u.path == "/app/do":
+                app.action(q.get("a", ""))
+                return self.j({"ok": 1})
+            if u.path.startswith(("/api/", "/m/", "/update")):
+                code, ctype, data = app.device(method, self.path, body, self.headers.get("Content-Type"))
+                return self.send(code, ctype, data)
+            self.j({"ok": 0, "err": "not found"}, 404)
+
+        def do_GET(self):
+            self.route("GET")
+
+        def do_POST(self):
+            self.route("POST")
+    return H
+
+
+def start_server(app):
+    for port in (WEB_PORT, 0):
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+            break
+        except OSError:
+            continue
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    app.url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    return srv
+
+
+# ---------------------------------------------------------------- 視窗：內建瀏覽器（Edge WebView2）→ Edge App 視窗 → 一般瀏覽器
+def edge_path():
+    for p in (shutil.which("msedge"), r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
+        if p and Path(p).exists():
+            return p
+    return None
+
+
+def main():
+    listener = single_instance()
+    extra = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--demo" in sys.argv:
+        extra.append("--demo")
+    hidden = "--hidden" in sys.argv
+    headless = "--headless" in sys.argv          # 測試用：只開伺服器，不開視窗也沒有圖示
+    try:
+        import claude_meter as cm
+    except SystemExit as e:
+        print(f"少了需要的套件：{e}")
+        return
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("claude.meter")
+        except Exception:
+            pass
+
+    cfg = load_cfg()
+    if cfg.get("first_run"):
+        cfg["first_run"] = False
+        if cfg.get("autostart"):
+            set_autostart(True)
+        save_cfg(cfg)
+
+    worker = Worker(cm, cfg, extra)
+    worker.start()
+    app = App(cm, cfg, worker)
+    start_server(app)
+    print(f"[{datetime.now():%H:%M:%S}] ClaudeMeter {VERSION} 啟動（資料夾：{BASE}）")
+    print(f"[{datetime.now():%H:%M:%S}] 設定頁面：{app.url}")
+
+    quit_ev = threading.Event()
+    win = [None]
+    mode = ["none"]
+
+    def show_window():
+        if mode[0] == "webview" and win[0]:
+            try:
+                win[0].show()
+                win[0].restore()
+            except Exception:
+                pass
+        elif mode[0] == "edge":
+            subprocess.Popen([edge_path(), f"--app={app.url}", "--window-size=720,960"])
+        else:
+            webbrowser.open(app.url)
+
+    def quit_app():
+        quit_ev.set()
+        worker.stop.set()
+        if tray[0]:
+            try:
+                tray[0].stop()
+            except Exception:
+                pass
+        if win[0]:
+            try:
+                win[0].destroy()
+            except Exception:
+                pass
+
+    # 第二次開啟（雙擊 exe）：把視窗叫出來
+    def listen():
+        while True:
+            try:
+                c, _ = listener.accept()
+                if c.recv(16).startswith(b"SHOW"):
+                    show_window()
+                c.close()
+            except OSError:
+                return
+    threading.Thread(target=listen, daemon=True).start()
+
+    # ---- 右下角圖示 ----
+    tray = [None]
+    if not headless:
+        try:
+            import pystray
+            tray[0] = pystray.Icon("ClaudeMeter", fox_image(64), "Claude 用量顯示器", menu=pystray.Menu(
+                pystray.MenuItem("打開視窗", lambda: show_window(), default=True),
+                pystray.MenuItem("用瀏覽器打開", lambda: webbrowser.open(app.url)),
+                pystray.MenuItem("立即更新用量", lambda: app.action("poll")),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("結束", lambda: quit_app()),
+            ))
+            tray[0].run_detached()
+        except Exception as e:
+            print(f"右下角圖示沒辦法建立（{e}）")
+            tray[0] = None
+
+    def tray_updater():                       # 滑鼠移到圖示上看用量；圖示底下的小條是 5 小時用量
+        last = None
+        while not quit_ev.wait(3):
+            u = cm.STATUS.get("usage")
+            if not (tray[0] and u):
+                continue
+            try:
+                tray[0].title = f"Claude 5 小時 {u['u5']:.0f}%　每週 {u['uw']:.0f}%"
+                lv = round(u["u5"] / 5) * 5
+                if lv != last:
+                    last = lv
+                    tray[0].icon = fox_image(64, u["u5"])
+            except Exception:
+                pass
+    threading.Thread(target=tray_updater, daemon=True).start()
+
+    if headless:
+        quit_ev.wait()
+        return
+
+    # ---- 視窗 ----
+    try:
+        import webview
+        w = webview.create_window("Claude 用量顯示器", app.url, width=720, height=960, min_size=(480, 600),
+                                  hidden=hidden, background_color="#0b0d10")
+        win[0] = w
+        mode[0] = "webview"
+        tip_shown = [False]
+
+        def on_closing():
+            if quit_ev.is_set() or not tray[0]:
+                quit_ev.set()
+                return True
+            w.hide()                          # 關掉 = 縮到右下角
+            if not tip_shown[0]:
+                tip_shown[0] = True
+                try:
+                    tray[0].notify("還在背景執行，右下角的小狐狸點兩下可以再打開。要結束：右鍵 → 結束", "Claude 用量顯示器")
+                except Exception:
+                    pass
+            return False
+        w.events.closing += on_closing
+        webview.start(private_mode=False, storage_path=str(BASE / "webview_data"))
+    except Exception as e:
+        print(f"內建視窗開不起來（{e}），改用 Edge／瀏覽器開設定頁")
+        mode[0] = "edge" if edge_path() else "browser"
+        if not hidden:
+            show_window()
+        quit_ev.wait()
+    quit_app()
+
+
+if __name__ == "__main__":
+    main()
