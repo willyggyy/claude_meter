@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 檢查設定網頁兩份一樣（web_page.h ↔ pc/settings_page.html）
+        run: python3 tests/test_web_page_sync.py
       - uses: arduino/setup-arduino-cli@v2
       - name: 安裝 esp32 套件 2.0.17 和 TFT_eSPI
         run: |
