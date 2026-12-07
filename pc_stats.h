@@ -106,7 +106,7 @@ void pagePcStats() {
   // 底下：顯示卡名稱＋顯示記憶體，或等待提示
   if (!on) {
     text(pcAt ? "PC stats stopped" : "waiting for PC stats", 6, 109, 1, AMBER, TL_DATUM);
-    text(pcAt ? "off in ClaudeMeter app?" : "needs ClaudeMeter v1.21+", 6, 119, 1, DIM, TL_DATUM);
+    text(pcAt ? "off in ClaudeMeter app?" : "update ClaudeMeter app", 6, 119, 1, DIM, TL_DATUM);
     return;
   }
   if (PC.vu >= 0) {
