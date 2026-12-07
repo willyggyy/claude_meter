@@ -23,7 +23,7 @@ eps = 0.01;
 // ---------------- 外形 ----------------
 W0 = 72.4;   // 正面寬
 H0 = 54.4;   // 正面高
-D  = 44.0;   // 深度
+D  = 34.0;   // 深度（直接焊線版；舊版用杜邦線是 44）
 taper = 2.0; // 前大後小，每邊縮 2 mm
 R  = 6.0;    // 外圓角
 cham = 2.0;  // 正面倒角
@@ -48,15 +48,15 @@ tft_c     = [win_c[0] + view_off, win_c[1]];
 
 // ---------------- ESP32 DevKit V1（裝在背板上）----------------
 esp      = [51.5, 28.3, 1.6];
-esp_c    = [5.0, 0];     // PCB 中心（X, Y）；+X 端是 USB。USB 頭要能從後方開口塞進去，別再往 +X 移
-esp_gap  = 20.5;         // 背板內面到 PCB（排針面）的距離：留給杜邦母頭＋彎線
+esp_c    = [5.0, -1.0];     // PCB 中心（X, Y）；+X 端是 USB。USB 頭要能從後方開口塞進去，別再往 +X 移
+esp_gap  = 10.0;         // 背板內面到 PCB（排針面）的距離：排針塑膠 2.5＋針 6＋焊點。把排針剪短或拆掉可以再縮
 pillar_x = [-12, 19];    // 兩根支柱的 X（只碰 PCB 中間沒有零件的那條）
 pillar_sz = [5, 12];
 
-// ---------------- 擴充埠（背板，1×8 長腳排母）----------------
+// ---------------- 擴充埠（背板，1×8 一般 2.54 mm 排母，內側腳直接焊線）----------------
 hdr_n     = 8;
 pitch     = 2.54;
-hdr_c     = [0, -17.6];   // 背板上（從背面看）的中心
+hdr_c     = [0, -19.0];   // 背板上（從背面看）的中心
 hdr_h     = 8.5;          // 排母塑膠高度
 hdr_fit   = 0.15;         // 排母孔單邊間隙（太鬆就改小）
 hdr_lip   = 0.5;          // 外側擋邊
@@ -167,7 +167,7 @@ module tft_guides() {
 
 // 腳（楔形，正面那端較高，放桌上螢幕往上仰 tilt 度）
 module feet() {
-    z1 = 40;
+    z1 = D - 4;
     yb1 = -Hz(z1)/2 - 0.8;
     yb0 = yb1 - z1 * tan(tilt);
     for (sx = [-1, 1])
@@ -222,7 +222,7 @@ module back() {
             linear_extrude(back_t) rrect(plate_w, plate_h, R - wall - fit);
             // 排母座
             translate([hdr_c[0], hdr_c[1], 0]) linear_extrude(hdr_h - 1.5)
-                offset(1.6) square([hw, hh], center = true);
+                offset(1.2) square([hw, hh], center = true);
             // ESP32 支柱（頂面貼泡棉雙面膠）
             for (px = pillar_x)
                 translate([esp_c[0] + px - pillar_sz[0]/2, esp_c[1] - pillar_sz[1]/2, 0])
