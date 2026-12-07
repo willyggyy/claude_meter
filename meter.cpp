@@ -30,7 +30,7 @@
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include "fonts_gen.h"
-#define FW_VERSION "v1.21"   // 小更新 +1；大改版才進 v2
+#define FW_VERSION "v1.20"   // 小更新 +1；大改版才進 v2
 // App 的「第一次燒錄」從 .bin 裡找這串字來認版本（開機時也會印出來，所以不會被編譯器拿掉）
 static const char FW_TAG[] = "CLAUDEMETER_FW=" FW_VERSION;
 
