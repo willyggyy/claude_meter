@@ -12,6 +12,7 @@
 //  第一次燒錄：電腦端 ClaudeMeter App「第一次燒錄（USB）」直接燒完整韌體，不用 Arduino IDE（v1.18 起）
 //  韌體更新：之後在設定網頁最下面上傳 .bin，不用插線燒（Partition Scheme 要選有 OTA 的，例如 Default 4MB with spiffs）
 //  其他：換頁轉場特效、用量到 100% 跳 GAME OVER、吉祥物上下左右位置、字型風格（都在設定網頁）
+//  第 1 頁錶盤主題：經典、指針、圓環、像素、復古 VU、極簡大字（設定網頁「錶盤主題」，程式在 dials.h）
 //  第 4 頁：系統資訊（記憶體、運行時間、韌體版本、GAME OVER 次數、累計 token）
 //  螢幕變暗（吉祥物睡著）時：輕按一下按鈕先亮起來，不會換頁
 //  背光：BL 接 GPIO19，吉祥物睡著（閒置 5 分鐘）時自動調暗
@@ -47,7 +48,7 @@ static const char *HOSTNAME = "claude-meter"; // http://claude-meter.local
 
 // ---------------- 所有可調的設定（設定網頁可以即時改，存在 ESP32 裡） ----------------
 struct Settings {
-  uint16_t ver = 7;
+  uint16_t ver = 8;
   // 亮度、畫質
   int16_t bri = 100, sbr = 15, sat = 130, con = 110, gam = 0;
   bool black = true;
@@ -81,6 +82,8 @@ struct Settings {
   int8_t goy[6][3] = {};                 //                                    上下
   // ---- 第 7 版新增 ----
   int8_t gzs[6][3] = {};                 // 每段自訂動作各自的大小：100% + 10% × 這個數（-5 ~ +10 → 50% ~ 200%）
+  // ---- 第 8 版新增 ----
+  uint8_t dial = 0;                      // 第 1 頁錶盤主題：0 經典、1 指針、2 圓環、3 像素、4 復古 VU、5 極簡（見 dials.h）
 } S;
 static const int P3_N = 5;
 // 轉場：0 無、1 推移、2 往上推、3 滑入覆蓋、4 淡入淡出、5 百葉窗、6 像素溶解、7 圓形展開、8 CRT 關機、9 隨機
@@ -902,42 +905,7 @@ void text(const char *s, int x, int y, uint8_t font, uint16_t col, uint8_t datum
 }
 
 // ---------------- 三頁畫面 ----------------
-void pageOverview() {
-  char b[40];
-  header("CLAUDE USAGE");
-  text("5H SESSION", 6, 19, 1, GRAY);
-  if (D.apiOk) snprintf(b, sizeof b, "%d%%", (int)(D.u5 + 0.5f));
-  else strcpy(b, "--%");
-  text(b, 5, 29, 4, D.apiOk ? lvl(D.u5) : DIM);
-  uint32_t now = nowEpoch();
-  if (D.apiOk && D.r5 > now && now) {
-    uint32_t left = D.r5 - now;
-    snprintf(b, sizeof b, "RESET %luh%02lum", (unsigned long)(left / 3600), (unsigned long)(left / 60 % 60));
-    text(b, 6, 57, 1, LIGHT);
-  } else if (!D.apiOk) text("NO USAGE DATA", 6, 57, 1, DIM);
-  bar(6, 68, 148, 6, D.u5, lvl(D.u5));
-  text("WEEKLY", 6, 79, 1, GRAY);
-  snprintf(b, sizeof b, "%d%%", (int)(D.uw + 0.5f));
-  text(D.apiOk ? b : "--", 154, 79, 1, lvl(D.uw), TR_DATUM);
-  bar(6, 89, 148, 5, D.uw, lvl(D.uw));
-  spr.fillRect(0, 103, 160, 25, S.black ? 0 : E(FOOT));
-  if (D.np && D.p[0].rate) {
-    text("EATING", 6, 107, 1, TEAL);
-    clipTo(D.p[0].name, b, 17);
-    text(b, 6, 117, 1, WHITE_);
-    fmtK(D.p[0].rate, b, sizeof b);
-    text(b, 154, 105, 2, WHITE_, TR_DATUM);
-    text("tok/min", 154, 120, 1, GRAY, TR_DATUM);
-  } else if (D.ce > 0) {
-    text("EATING", 6, 107, 1, TEAL);
-    text("Claude App / Web", 6, 117, 1, WHITE_);
-    snprintf(b, sizeof b, "+%d.%d%%", D.ce / 10, D.ce % 10);
-    text(b, 154, 105, 2, WHITE_, TR_DATUM);
-    text("in 5 min", 154, 120, 1, GRAY, TR_DATUM);
-  } else {
-    text("IDLE - nothing running", 6, 112, 1, DIM);
-  }
-}
+// 第 1 頁（總覽）在 dials.h：有 6 種錶盤主題
 
 void pageEating() {
   char b[40];
@@ -1209,6 +1177,8 @@ void pageReset() {
   }
 }
 
+#include "dials.h"   // 第 1 頁錶盤主題（指針、圓環、像素風…）
+
 String apName() {
   uint8_t m[6];
   WiFi.macAddress(m);
@@ -1479,14 +1449,14 @@ String jsonState() {
   snprintf(b, sizeof b,
     "{\"bri\":%d,\"sbr\":%d,\"sat\":%d,\"con\":%d,\"gam\":%d,\"blk\":%d,\"zoom\":%d,\"cx\":%d,\"oy\":%d,"
     "\"vsw\":%d,\"vch\":%d,\"wpct\":%d,\"wpg\":%d,\"slp\":%d,\"rot\":%d,\"mode\":%d,\"page\":%d,\"p3\":%d,"
-    "\"trans\":%d,\"tms\":%d,\"gov\":%d,\"fst\":%d,\"fsc\":%d,\"wake\":%d,"
+    "\"trans\":%d,\"tms\":%d,\"gov\":%d,\"fst\":%d,\"fsc\":%d,\"wake\":%d,\"dial\":%d,"
     "\"up\":%lu,\"goc\":%u,\"lt\":%llu,\"mheap\":%u,\"ver\":\"%s\",\"trial\":%d,"
     "\"ssid\":\"%s\",\"wifi\":%d,\"ip\":\"%s\",\"ap\":%d,\"apName\":\"%s\","
     "\"rssi\":%d,\"wdrop\":%u,\"wwhy\":%u,\"wup\":%lu,"
     "\"pc\":%d,\"age\":%lu,\"ok\":%d,\"u5\":%.1f,\"uw\":%.1f,\"proj\":\"%s\","
     "\"np\":%d,\"pgm\":%d,\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"fw\":\"%s %s\"}",
     S.bri, S.sbr, S.sat, S.con, S.gam, S.black, S.zoom, S.cx, S.oy, S.varOnSwitch, S.varChance, S.worryPct, S.worryPages,
-    S.sleepMin, S.rot, S.mode, page, S.p3, S.trans, S.tms, S.gameOver, S.fst, S.fsc, S.wakeSec,
+    S.sleepMin, S.rot, S.mode, page, S.p3, S.trans, S.tms, S.gameOver, S.fst, S.fsc, S.wakeSec, S.dial,
     (unsigned long)(esp_timer_get_time() / 1000000ULL), (unsigned)goCount, (unsigned long long)lifeTok, (unsigned)ESP.getMinFreeHeap(), FW_VERSION, trialOn ? 1 : 0,
     jsonEsc(S.ssid).c_str(), WiFi.status() == WL_CONNECTED,
     WiFi.localIP().toString().c_str(), apOn, apName().c_str(),
@@ -1891,9 +1861,11 @@ void loadSettings() {
     S = def;
     prefs.getBytes("cfg", &S, L);
     if (S.ver < 3 || S.ver > def.ver) S = def;
+    if (S.ver < 8) S.dial = def.dial;           // 第 8 版才有錶盤主題
     S.ver = def.ver;
     if (S.p3 >= P3_N) S.p3 = def.p3;
     if (S.fst >= FS_N) S.fst = 0;
+    if (S.dial >= DIAL_N) S.dial = 0;
   } else {
     S = def;
     S.sat = prefs.getShort("sat", S.sat);
@@ -1963,6 +1935,10 @@ bool setKey(const char *k, int v) {
   else if (!strcmp(k, "p3")) {                 // 換第 3 頁版面：有變才順便跳到第 3 頁，馬上看得到
     uint8_t n = constrain(v, 0, P3_N - 1);
     if (n != S.p3) { S.p3 = n; if (page != 2) { page = 2; hopAt = millis() | 1; switchCount++; } }
+  }
+  else if (!strcmp(k, "dial")) {               // 換錶盤主題：跳到第 1 頁，指針從 0 掃上來
+    uint8_t n = constrain(v, 0, DIAL_N - 1);
+    if (n != S.dial) { S.dial = n; dialKick(); if (page != 0) { page = 0; hopAt = millis() | 1; switchCount++; } }
   }
   else if (!strcmp(k, "page")) { page = pageOn(v) ? v : 0; hopAt = millis() | 1; switchCount++; return true; }
   else return false;

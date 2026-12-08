@@ -209,6 +209,10 @@ details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 <div class="seg" data-seg="fsc"><button data-v="0">只換大數字</button><button data-v="1">全部文字</button></div>
 <p class="note">換了以後比原本寬的字會自動縮小一號，版面不會被撐開。7 段 LCD 只有數字，英文維持原本的字；7 段和科幻的小字也維持原本的（太小看不清楚）。</p></div>
 
+<div class="card"><h2 data-i="🕹️" data-n="錶盤">第 1 頁錶盤主題</h2>
+<div class="seg" data-seg="dial"><button data-v="0">📊 經典</button><button data-v="1">⏲️ 指針</button><button data-v="2">⭕ 圓環</button><button data-v="3">👾 像素風</button><button data-v="4">📻 復古 VU</button><button data-v="5">🔢 極簡大字</button></div>
+<p class="note">點下去螢幕會跳到第 1 頁，指針從 0 掃上來。指針和 VU 表有彈簧阻尼，用量變化時會甩一下再停住；圓環外圈是 5 小時、內圈是每週；像素風的 HP 血條是「還剩多少」。</p></div>
+
 <div class="card"><h2 data-i="🧩" data-n="版面">第 3 頁版面</h2>
 <div class="seg" data-seg="p3"><button data-v="0">原本</button><button data-v="1">A 倒數</button><button data-v="2">B 圓環</button><button data-v="3">C1 上下兩條</button><button data-v="4">C2 兩張卡</button></div>
 <p class="note">點下去螢幕會自動跳到第 3 頁，馬上看得到效果。</p></div>

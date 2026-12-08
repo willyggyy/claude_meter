@@ -124,6 +124,7 @@ Windows 桌機的話，直接在那台開 ClaudeMeter.exe 就好。筆電和小�
 ```
 claude_meter.ino        空的（程式在 meter.cpp）
 meter.cpp               韌體主程式
+dials.h                 第 1 頁錶盤主題（經典／指針／圓環／像素風／復古 VU／極簡大字）
 web_page.h              設定網頁（跟 pc/settings_page.html 內容相同）
 pc_stats.h              第 6 頁：電腦效能（解析 S 那一行、畫面）
 fox_sprites.h / fonts_gen.h   內建小橘狐、字型
@@ -139,6 +140,7 @@ pc/
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）
   relay_setup.sh        樹莓派 / Linux 中繼：筆電關機時由它送用量（裝成 systemd 服務）
 tests/                  用假的 ESP32 測燒錄流程
+tools/dial_sim/         錶盤模擬器：在電腦上編譯 dials.h，輸出預覽 PNG／GIF（不用燒錄）
 .github/workflows/build.yml   自動編譯韌體＋exe，推 tag 自動發布 Release
 ```
 
