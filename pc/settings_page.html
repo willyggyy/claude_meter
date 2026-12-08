@@ -402,7 +402,34 @@ const EN={
 '尋找中…（插 USB 線，或同一個 WiFi）':'Searching… (plug in USB or join the same WiFi)','展示模式':'Demo mode','已過期（會自動續期；一直不行就按「登入 Claude」）':'Expired (renews automatically; if it keeps failing, press "Log in to Claude")','找不到登入資料（按「登入 Claude」）':'No login found (press "Log in to Claude")',
 '準備中…':'Preparing…','查詢 GitHub 最新版…':'Checking GitHub for the latest version…','找到 ESP32，準備燒錄…':'Found the ESP32, getting ready…','清除整顆 flash 中（大約 10～20 秒）…':'Erasing the whole flash (about 10–20 s)…','改用慢速重試…':'Retrying at a slower speed…',
 '燒錄完成！顯示器正在重新開機，之後可以直接用 OTA 更新。':'Flash complete! The display is rebooting; future updates can use OTA.','更新完成（OTA）！顯示器正在重新開機，大約 10 秒。':'Update complete (OTA)! The display is rebooting, about 10 s.',
-'顯示器沒有連上：插上 USB 線，或讓顯示器跟電腦在同一個 WiFi':'Display not connected: plug in USB, or put the display and the PC on the same WiFi'
+'顯示器沒有連上：插上 USB 線，或讓顯示器跟電腦在同一個 WiFi':'Display not connected: plug in USB, or put the display and the PC on the same WiFi',
+// 排行榜、第 6 頁電腦效能、錶盤主題、WiFi 訊號（v1.21 之後加的）
+'排行榜':'Leaderboard','錶盤':'Dial','第 5 頁':'Page 5','第 6 頁':'Page 6','第 5 頁（排行榜）':'Page 5 (leaderboard)','第 6 頁（電腦效能）':'Page 6 (PC stats)',
+'第 6 頁：電腦效能（CPU / RAM / GPU）':'Page 6: PC stats (CPU / RAM / GPU)','電腦效能':'PC stats','關閉':'Off',
+'關掉就不送，顯示器按鈕會跳過這一頁。CPU 溫度想要更準：開著':'When off nothing is sent and the button skips this page. For a more accurate CPU temperature, run',
+'，在選單打開 Options → Remote Web Server，App 會自動改用它的數字。':', turn on Options → Remote Web Server in its menu, and the App switches to its readings automatically.',
+'排行榜（跟室友的顯示器連動）':'Leaderboard (linked with your roommates\' displays)','參加排行榜':'Join the leaderboard',
+'暱稱（顯示器螢幕只顯示英文、數字）':'Nickname (the display only shows letters and digits)','例如 Willy':'e.g. Willy',
+'群組密語（選填：密語一樣的人才看得到彼此）':'Group passphrase (optional: only people with the same one see each other)','例如 302寢':'e.g. Room302',
+'跨網路（朋友不在同一個 WiFi 也能比）':'Across networks (compete with friends on other WiFi)','排名依據':'Rank by','5 小時用量':'5-hour usage','每週用量':'Weekly usage','今天的 token':'Tokens today',
+'找不到室友？手動填他們電腦的 IP（逗號分開）':'Can\'t find your roommates? Enter their PCs\' IPs (comma-separated)',
+'打開後，這台電腦每 5 秒在':'When on, every 5 s this PC broadcasts on the ','同一個網路':'same network',
+'（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。':' (same WiFi, router or phone hotspot): nickname, 5-hour %, weekly %, tokens today, and whether you\'re active. ',
+'不會':'Never','送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；':' sent: project names, conversations or login data. Everyone has to turn it on in their own App to see each other. ',
+'跨網路':'Across networks',
+'改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。':' exchanges every 15 s through a free public relay (broker.emqx.io). It needs a group passphrase: data is encrypted with it so the relay only sees gibberish, and friends with the same passphrase share one board. The display gets an extra "Leaderboard" page you reach with the button.',
+'第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。':'The first time, Windows may ask about the firewall: click "Allow" (private networks). School and dorm WiFi often blocks devices from seeing each other: if the broadcast finds nobody, enter your roommates\' IPs; if that still fails, everyone joins the same phone hotspot.',
+'還沒打開：在下面選「開」，室友也打開後就會出現在這裡':'Not on yet: choose "On" below. Roommates show up here once they turn it on too.',
+'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）':'The PC hasn\'t turned on the leaderboard (turn it on under "Leaderboard" in the ClaudeMeter App)',
+'你':'you','正在用':'Active','週':'wk','正在找同一個網路裡的其他顯示器…':'Looking for other displays on this network…',
+'排行榜設定已儲存':'Leaderboard settings saved','存不起來':'Couldn\'t save','先取個暱稱':'Pick a nickname first',
+'跨網路要先填群組密語（朋友填一樣的）':'Across networks needs a group passphrase first (friends use the same one)','跨網路要先設定群組密語（朋友填一樣的）':'Across networks needs a group passphrase (friends use the same one)',
+'第 1 頁錶盤主題':'Page 1 dial theme','📊 經典':'📊 Classic','⏲️ 指針':'⏲️ Needle','⭕ 圓環':'⭕ Rings','👾 像素風':'👾 Pixel','📻 復古 VU':'📻 Retro VU','🔢 極簡大字':'🔢 Minimal',
+'點下去螢幕會跳到第 1 頁，指針從 0 掃上來。指針和 VU 表有彈簧阻尼，用量變化時會甩一下再停住；圓環外圈是 5 小時、內圈是每週；像素風的 HP 血條是「還剩多少」。':'Picking one jumps the screen to page 1 and sweeps the needle up from 0. The needle and VU meter are spring-damped, so they overshoot a little when usage changes; the outer ring is 5-hour and the inner ring weekly; in Pixel the HP bar is how much is left.',
+'WiFi 訊號':'WiFi signal','未連線':'Not connected','USB 模式（WiFi 關閉）':'USB mode (WiFi off)','自動重新連線中':'Reconnecting automatically',
+'密碼可能錯了':'password may be wrong','找不到這個 WiFi':'WiFi not found','訊號斷掉':'signal lost','路由器把顯示器踢掉':'kicked off by the router','路由器拒絕連線':'router refused the connection',
+'很好':'Great','普通':'OK','偏弱':'Weak-ish','很弱，靠近路由器一點':'Very weak, move closer to the router',
+'被限流（可以按「立即更新用量」試一次）':'rate limited (you can try "Refresh usage now")','被限流，等一下':'rate limited, waiting',
 };
 const RX=[
 [/^([a-z]+)・(.+)$/,(m,k,d)=>k+' · '+tr(d)],[/^(\d+) 分$/,'$1 min'],[/^(\d+) 秒$/,'$1 s'],[/^(\d+) 次$/,'$1×'],[/^離線（(\d+) 秒前）$/,'Offline ($1 s ago)'],[/^設定熱點 (.+)$/,'Setup hotspot $1'],
@@ -420,7 +447,11 @@ const RX=[
 [/^自動（(.+)）$/,'Auto ($1)'],[/^，但是驅動程式沒裝好（裝置管理員錯誤代碼 (\S+)）。$/,', but its driver isn\'t installed (Device Manager error code $1).'],[/^① 按「下載驅動」安裝 (\S+) 驅動 ② 拔掉 USB 線再插回去 ③ 按「重新偵測」。$/,'① Press "Download driver" to install the $1 driver ② unplug and replug the USB cable ③ press "Rescan".'],
 [/^用 OTA 更新（(WiFi|USB 線)，不用進燒錄模式）…$/,(m,h)=>'Updating over OTA ('+(h==='WiFi'?'WiFi':'USB cable')+', no boot mode needed)…'],[/^下載 (\S+) (.+)$/,'Downloading $1 $2'],[/^編譯 (\S+) 中…（第一次大約 2～4 分鐘，之後會快很多）$/,'Building $1… (about 2–4 min the first time, much faster after that)'],
 [/^完成：(.+)$/,'Done: $1'],[/^顯示器已更新到 (\S+)，正在重新開機（約 10 秒）$/,'Display updated to $1, rebooting (about 10 s)'],[/^連接 (\S+)…（沒反應的話按住板子上的 BOOT 鍵）$/,'Connecting to $1… (if nothing happens, hold the BOOT button on the board)'],[/^連接 (\S+)…$/,'Connecting to $1…'],
-[/^寫入中 (\d+)%（(.+)）$/,(m,p,w)=>'Writing '+p+'% ('+({'分割表':'partition table','程式':'app'}[w]||w)+')'],[/^GitHub 找不到 (\S+) 的韌體（(.+)）$/,'No firmware for $1 on GitHub ($2)'],[/^連不上 GitHub（(.+)）$/,'Can\'t reach GitHub ($1)']
+[/^寫入中 (\d+)%（(.+)）$/,(m,p,w)=>'Writing '+p+'% ('+({'分割表':'partition table','程式':'app'}[w]||w)+')'],[/^GitHub 找不到 (\S+) 的韌體（(.+)）$/,'No firmware for $1 on GitHub ($2)'],[/^連不上 GitHub（(.+)）$/,'Can\'t reach GitHub ($1)'],
+[/^今天 (\S+)$/,'today $1'],[/^共 (\d+) 台（只列出前幾名和你）。要改暱稱或關掉：在電腦的 ClaudeMeter App 裡設定。$/,'$1 displays (showing the top few and you). To change your nickname or turn it off, use the ClaudeMeter App on your PC.'],
+[/^(?:共 (\d+) 台，)?顯示器螢幕上你的名字是$/,(m,n)=>(n?n+' displays. ':'')+'Your name on the display is'],[/^這台電腦的 IP：(.+)$/,(m,ips)=>'This PC\'s IP: '+ips.replace(/、/g,', ')],
+[/^已連上 (.+)$/,'Connected via $1'],[/^連不上中繼站（(.+)）$/,'Can\'t reach the relay ($1)'],[/^UDP (\d+) 開不起來：(.*)$/,'Can\'t open UDP $1: $2'],[/^斷線（代碼 (\d+)）$/,'disconnected (code $1)'],
+[/^已連 (.+)$/,(m,d)=>'connected '+tr(d)],[/^開機後斷線 (\d+) 次(?:（最後：(.+)）)?$/,(m,n,w)=>n+' drops since boot'+(w?' (last: '+tr(w)+')':'')],[/^目前數字是 (\d+) 分鐘前的$/,'numbers are $1 min old'],
 ];
 const HAN=/[\u3400-\u9fff\uff08\uff09\u3000]/,root=document.documentElement,miss=new Set(),ATTR=['title','placeholder','data-n','aria-label'];
 let lang=localStorage.getItem('cm_lang')||(/^zh/i.test(navigator.language||'')?'zh':'en');
@@ -428,6 +459,7 @@ function tr1(k){
   if(k in EN)return EN[k];
   if(!/[\u3400-\u9fff]/.test(k))return k.replace(/\uff08/g,' (').replace(/\uff09/g,')').replace(/\u3000/g,'  ');   // 只有全形括號、空白
   for(const [r,f] of RX)if(r.test(k))return k.replace(r,f);
+  if(k.includes('\u3000'))return k.split('\u3000').map(x=>HAN.test(x)?tr(x):x).join('  ');   // 用全形空白隔開的幾段，各自翻
   if(k.includes('\n'))return k.split('\n').map(x=>HAN.test(x)?tr(x):x).join('\n');
   miss.add(k);return null}
 function tr(s){const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s),v=tr1(m[2]);return v==null?s:m[1]+v+m[3]}
