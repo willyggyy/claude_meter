@@ -319,6 +319,12 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="prog" id="fwProg" style="display:none"><i></i></div>
 <div id="fwTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></details></div>
 
+<div class="card" id="updCard" style="display:none"><h2 data-i="🔄" data-n="App 更新">App 更新</h2>
+<p class="note" id="updMsg">查詢中…</p>
+<div class="seg"><button class="btn main" id="updGo" type="button" style="display:none">⬇️ 更新 App</button><button class="btn" id="updChk" type="button">檢查新版</button></div>
+<div class="prog" id="updProg" style="display:none"><i></i></div>
+<p class="note">從 GitHub 下載新的 ClaudeMeter.exe（新版韌體也包在裡面），自己換掉再重開，設定和記錄都會留著。App 開著時每 12 小時會自己查一次。更新完再到下面「更新韌體」按一下，顯示器就是同一版。</p></div>
+
 <div class="card" id="flashCard" style="display:none"><h2 data-i="⚡" data-n="更新韌體">更新韌體</h2>
 <p class="note">第一次燒錄、之後的更新都用這裡，<b>不用裝 Arduino IDE</b>。App 會自己選方法：顯示器連得上（WiFi 或 USB）就用 <b>OTA</b> 直接更新；新的板子、舊的分割表、或 OTA 不成功，就改用 <b>USB 線完整燒錄</b>。兩種 .bin（_full 或只有程式的）都可以選。</p>
 <div class="row"><label style="flex:0 0 auto">序列埠</label><select id="flPort"><option value="auto">偵測中…</option></select><button class="btn small" id="flRescan" type="button">重新偵測</button></div>
@@ -398,7 +404,7 @@ const EN={
 // 亮度、畫質、行為
 '亮度':'Brightness','平常亮度':'Normal brightness','吉祥物睡著時':'While the mascot sleeps','睡著時設 0 就是關掉背光。':'0 while sleeping turns the backlight off.',
 '畫質':'Picture','飽和度':'Saturation','對比':'Contrast','面板 Gamma 曲線':'Panel gamma curve','背景':'Background','純黑':'Pure black','深灰':'Dark gray',
-'行為':'Behavior','總覽':'Overview','螢幕外觀':'Display','連線與更新':'Connection','畫面樣式':'Screen style','亮度和畫質':'Brightness & picture','情緒和睡覺':'Mood & sleep','用量到多少會緊張':'Get worried at usage','哪幾頁會緊張':'Pages that show worry','閒置多久休眠（吉祥物睡覺＋螢幕變暗）':'Sleep after idle (mascot sleeps + screen dims)','暗屏時按一下按鈕，亮多久':'Wake time after a button press while dim',
+'行為':'Behavior','總覽':'Overview','App 更新':'App update','檢查新版':'Check for updates','⬇️ 更新 App':'⬇️ Update App','查詢中…':'Checking…','檢查新的 exe…':'Checking the new exe…','換好了，重新開啟中…':'Done, restarting…','從 GitHub 下載新的 ClaudeMeter.exe（新版韌體也包在裡面），自己換掉再重開，設定和記錄都會留著。App 開著時每 12 小時會自己查一次。更新完再到下面「更新韌體」按一下，顯示器就是同一版。':'Downloads the new ClaudeMeter.exe from GitHub (the new firmware is bundled in it), swaps itself and restarts; settings and logs are kept. While running, the App checks every 12 hours. Afterwards press "Update firmware" below so the display matches.','要下載新版 App 並重新開啟嗎？大約 30～60 MB。':'Download the new App and restart? About 30–60 MB.','螢幕外觀':'Display','連線與更新':'Connection','畫面樣式':'Screen style','亮度和畫質':'Brightness & picture','情緒和睡覺':'Mood & sleep','用量到多少會緊張':'Get worried at usage','哪幾頁會緊張':'Pages that show worry','閒置多久休眠（吉祥物睡覺＋螢幕變暗）':'Sleep after idle (mascot sleeps + screen dims)','暗屏時按一下按鈕，亮多久':'Wake time after a button press while dim',
 '螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。':'While the screen is dim (mascot asleep or PC off), a press only wakes it up without changing pages; press again while it\'s lit to change pages.',
 '用量衝到 100% 時跳 GAME OVER':'Show GAME OVER when usage hits 100%','現在試一次':'Try it now','畫面方向':'Orientation','正常':'Normal','上下顛倒':'Upside down',
 // WiFi
@@ -455,7 +461,7 @@ const RX=[
 [/^螢幕正在試播 (\S+)，滿意就按「儲存」$/,'The screen is previewing $1. Press "Save" if you like it.'],[/^已換上 (\S+)$/,'Applied $1'],[/^螢幕播 (\S+) 6 秒，看(大小|位置)對不對$/,(m,a,b)=>'Playing '+a+' for 6 s. Check the '+(b==='大小'?'size':'position')+'.'],
 [/^刪掉 (\S+)？$/,'Delete $1?'],[/^([\d.]+) 張\/秒$/,'$1 fps'],[/^已儲存，顯示器正在連「(.+)」。連上後設定熱點會關掉，之後用 (\S+) 打開這頁。$/,'Saved. The display is connecting to "$1". The setup hotspot turns off once it connects; after that open this page at $2.'],
 [/^要用「(.+)」（(.+)）更新韌體嗎？更新時不要拔電。$/,'Update the firmware with "$1" ($2)? Don\'t unplug during the update.'],[/^上傳中 (\d+)%$/,'Uploading $1%'],[/^(?:傳送到顯示器|OTA 傳送中) (\d+)%(（USB.*）)?$/,(m,p,u)=>'Sending to the display '+p+'%'+(u?' (USB is slower, about 2–3 min)':'')],
-[/^更新失敗：(.*)$/,'Update failed: $1'],[/^(.+)（(.+)）([\d,]+) tok\/min$/,'$1 ($2) $3 tok/min'],[/^([\d,]+)（計算中…）$/,'$1 (counting…)'],
+[/^更新失敗：(.*)$/,'Update failed: $1'],[/^已經是最新版 (\S+)$/,'Up to date ($1)'],[/^目前 (\S+)$/,'Current $1'],[/^有新版 (\S+)（目前 (\S+)）(：現在是用原始碼執行，請下載新的原始碼)?$/,(m,a,b,c)=>'New version '+a+' (current '+b+')'+(c?': running from source, download the new source':'')],[/^有新版 App (\S+)$/,'New App version $1'],[/^下載中 (\d+)%$/,'Downloading $1%'],[/^(.+)（(.+)）([\d,]+) tok\/min$/,'$1 ($2) $3 tok/min'],[/^([\d,]+)（計算中…）$/,'$1 (counting…)'],
 [/^USB (\S+)＋WiFi (\S+)$/,'USB $1 + WiFi $2'],[/^有效，到 (.+)$/,'Valid until $1'],
 [/^(?:(\d+) 分 )?(\d+) 秒後(?:（(使用中|閒置)，每 (\d+) 秒）)?(　被限流，等一下)?$/,(m,mi,s,md,iv,b)=>'in '+(mi?mi+'m ':'')+s+'s'+(md?' ('+(md==='使用中'?'active':'idle')+', every '+iv+' s)':'')+(b?' · rate limited, waiting':'')],
 [/^用這個 App 裡面附的韌體 (\S+)（跟 App 同一版）。$/,'Uses the firmware bundled in this App, $1 (same version as the App).'],[/^用這個 App 裡面附的韌體 (\S+)（App 是 (\S+)，版本不一樣：可以改用 GitHub 最新版）。$/,'Uses the firmware bundled in this App, $1 (the App is $2, so they differ; you can use the latest on GitHub instead).'],
@@ -1182,6 +1188,32 @@ async function appTick(){
   let ft=null;$('#ufast').addEventListener('input',e=>{$('#v_ufast').textContent=e.target.value+T(' 秒');clearTimeout(ft);ft=setTimeout(()=>fetch('/app/set?usage_fast='+e.target.value,{method:'POST'}),600)});
   $$('#autoSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?autostart='+b.dataset.a,{method:'POST'})));
   $$('#pcSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?pc_stats='+b.dataset.a,{method:'POST'})));
+  // App 自己更新
+  const updShow=$('#updCard');updShow.style.display='';
+  let updT=null,updWas='';
+  async function updPoll(){
+    clearTimeout(updT);let wait=5000;
+    try{const u=await api('/app/update'),m=$('#updMsg'),pr=$('#updProg');
+      const busy=u.state==='downloading'||u.state==='installing'||u.state==='restarting';
+      m.className='note'+(u.state==='error'?' err':u.state==='new'?' warn':'');
+      m.textContent=u.state==='checking'?'查詢中…':u.state==='latest'?'已經是最新版 '+u.cur:
+        u.state==='new'?(u.src?'有新版 '+u.ver+'（目前 '+u.cur+'）：現在是用原始碼執行，請下載新的原始碼':'有新版 '+u.ver+'（目前 '+u.cur+'）'):
+        u.state==='downloading'?'下載中 '+(u.total?Math.round(u.done/u.total*100):0)+'%':u.state==='installing'?'檢查新的 exe…':
+        u.state==='restarting'?'換好了，重新開啟中…':u.state==='error'?u.msg:'目前 '+u.cur;
+      $('#updGo').style.display=u.state==='new'&&!u.src?'':'none';$('#updChk').disabled=busy||u.state==='checking';
+      pr.style.display=busy?'':'none';if(busy)pr.firstChild.style.width=(u.state==='downloading'&&u.total?u.done/u.total*100:100)+'%';
+      if(u.state==='new'&&updWas&&updWas!=='new')toast('有新版 App '+u.ver);
+      updWas=u.state;if(busy||u.state==='checking')wait=700;
+      if(u.state==='restarting')updRe=u.cur;
+    }catch(e){}
+    if(updRe){wait=1500;try{const s=await api('/app/status');if(s.ver!==updRe){location.reload();return}}catch(e){}}  // 新版開起來就重新整理，拿新的網頁
+    updT=setTimeout(updPoll,wait)}
+  let updRe='';
+  $('#updChk').addEventListener('click',async()=>{await fetch('/app/update?a=check',{method:'POST'});updPoll()});
+  $('#updGo').addEventListener('click',async()=>{
+    if(!confirm('要下載新版 App 並重新開啟嗎？大約 30～60 MB。'))return;
+    const r=await (await fetch('/app/update?a=go',{method:'POST'})).json();if(!r.ok)toast(r.err);updPoll()});
+  updPoll();
   // 編譯韌體
   let fwT=null;
   async function fwPoll(){

@@ -12,6 +12,14 @@
 - 手機上最長的一組從原本整頁約 6500px 變成約 3000px（吉祥物，因為 GIF 欄位多），其他組 1000～2000px
 - 只搬版面，所有設定的 id／欄位都沒變；web_page.h 多約 2 KB
 
+### App 自己更新（不用再點 build_app.bat）
+- 設定頁「📶 連線與更新」多一張 **🔄 App 更新** 卡片，放在「更新韌體」旁邊：有新版就按「⬇️ 更新 App」
+- App 從 GitHub Releases 下載新的 `ClaudeMeter.exe` → 先讓新的 exe 跑一次自我檢查 → 舊的改名成 `.old.exe`、新的換上 → 開新的、舊的關掉 → 新的刪掉 `.old.exe`；任何一步失敗都保留舊的
+- 開著時每 12 小時查一次，右下角小狐狸右鍵多「檢查 App 新版」；新版開起來會提醒去「更新韌體」
+- 新檔案 `pc/updater.py`；私人存放庫可以在 `app_settings.json` 放 `gh_token`
+- 測試：`tests/test_updater.py`（假的 GitHub，含私人 repo 轉址不能帶 token）；Windows CI 用剛打包的 exe 實際跑一次完整更新（`tests/test_updater_e2e.py`）
+- 用原始碼（.pyw）執行時只會提示有新版，不會換檔
+
 ### 之前合併、這版一起發布的
 
 #### 手機版網頁
