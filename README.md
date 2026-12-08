@@ -2,7 +2,7 @@
 
 用 ESP32 + 1.8 吋 TFT 做的桌上小螢幕，即時顯示 Claude 的用量（5 小時、每週）、哪個專案正在吃 token、重置倒數，還有一隻像素風小橘狐（可以換成自己的 GIF）。電腦端的 **ClaudeMeter.exe** 負責讀用量，透過 USB 線或 WiFi 送給顯示器。
 
-目前版本：**v1.20**（韌體和 App 同一個版本號）
+目前版本：**v1.21**（韌體和 App 同一個版本號）
 
 ---
 
@@ -62,7 +62,60 @@
 
 腳位已經編進韌體裡，照表接就能用。
 
+## 第 6 頁：電腦效能
+
+按鈕換到第 6 頁會看到這台電腦的 CPU、RAM、GPU 使用率和溫度（每 2 秒更新），最下面是 CPU 最近 1.5 分鐘的走勢。
+App 開著就會自動送，不用另外安裝任何東西；不想要可以在 App 設定「第 6 頁：電腦效能」按「關」，按鈕就會跳過這一頁。
+
+| 項目 | 怎麼讀的 | 讀不到時 |
+|---|---|---|
+| CPU / RAM 使用率 | Windows 內建 API（跟工作管理員一樣） | — |
+| GPU 使用率 | Windows 效能計數器 `GPU Engine`（Intel / AMD / NVIDIA 都有） | 顯示 n/a |
+| GPU 溫度、顯示記憶體 | NVIDIA 顯卡：驅動內附的 nvml.dll | Intel 內顯、AMD 沒有溫度 → 只顯示使用率 |
+| CPU 溫度 | Windows「溫度區」計數器（ACPI，筆電大多有） | 桌機常常沒有或是固定值 → 用 LibreHardwareMonitor |
+
+**想要準確的 CPU 溫度**：下載 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)，用系統管理員身分開，選單 Options → **Remote Web Server** 打勾（port 8085）。App 會自動發現並改用它的 CPU Package／GPU Core 溫度，關掉就回到內建的方式。
+
+自己測電腦讀到什麼：在 pc 資料夾執行 `python pcstats.py`。溫度顏色：70°C 以下綠、85°C 以下黃、更高紅。
+
+> 筆電有 NVIDIA 獨顯時，每 2 秒問一次 nvml 可能讓獨顯不容易進入省電。很在意續航可以在 App 把電腦效能關掉。
+
 ---
+
+## 筆電關機時也要更新：找一台一直開著的小電腦當「中繼」
+
+顯示器本身不會登入你的 Claude 帳號，用量一定要由「有登入官方 Claude Code 的電腦」去問，再用 USB / WiFi 送過來。
+筆電睡覺時，可以改由一台一直開著的小電腦（樹莓派、舊筆電、家裡的桌機都行）幫忙：
+
+1. 顯示器開機選單選 **WiFi**，連上家裡的 WiFi
+2. 小電腦（Linux / 樹莓派）裝官方 Claude Code 並登入：`curl -fsSL https://claude.ai/install.sh | bash`，然後執行 `claude` → `/login`
+3. 把 `pc/claude_meter.py` 和 `pc/relay_setup.sh` 複製到小電腦同一個資料夾，執行 `bash relay_setup.sh`
+4. 完成：開機自動執行，掛掉會自己重開；看狀態用 `journalctl --user -u claude-meter -f`
+
+Windows 桌機的話，直接在那台開 ClaudeMeter.exe 就好。筆電和小電腦可以同時開，顯示器會收最新的那筆。
+
+**為什麼不讓 ESP32 自己登入？** 技術上做得到（ESP32 跑 HTTPS 和 OAuth 都沒問題），但 Anthropic 的規定是 Claude 帳號的登入憑證只能給官方 App 使用，
+第三方裝置不可以保存或代用（[Claude Code 法律與合規：Authentication and credential use](https://code.claude.com/docs/en/legal-and-compliance)），
+違反的話帳號有被停用的風險；而且 Claude Code 的 refresh token 用一次就換新，顯示器拿去續期會讓電腦上的 Claude Code 被登出。所以改用「官方 Claude Code ＋ 中繼小電腦」這條路。
+
+---
+
+## 排行榜：跟室友的顯示器連動
+
+同一個網路（同一個 WiFi、路由器或手機熱點）裡的 ClaudeMeter 可以互相比用量：
+
+1. 每個人在自己的 App 打開「🏆 排行榜」卡片，取個暱稱，按「開」。
+2. 顯示器多一頁 **LEADERBOARD**（第 5 頁），左上是你的名次，下面最多 5 列：名次、暱稱、長條、數字（綠點 = 正在用）。
+3. 排名依據可以選 5 小時用量、每週用量或今天的 token（App 卡片裡改）。
+
+- 預設關閉。打開後每 5 秒用 UDP 47820 廣播：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用；**不送**專案名稱、對話或登入資料。
+- **群組密語**：填一樣密語的人才看得到彼此（送出去的是雜湊），宿舍網路上的陌生人看不到。
+- 顯示器的字型只有英數字：中文暱稱在 App／網頁照常顯示，螢幕上會變成 `P-編號`。
+- Windows 第一次打開可能跳防火牆視窗：按「允許」（私人網路）。
+- **跨網路**：朋友不在同一個網路（例如你在宿舍、他在家）也能比。在卡片打開「跨網路」，大家填**一樣的群組密語**。每 15 秒經過免費的公開 MQTT 中繼站（預設 `broker.emqx.io`，先試 TLS 8883，被擋就改 WebSocket over TLS 8084）交換；內容用密語加密＋驗證，中繼站只看得到亂碼，頻道名稱也是從密語算出來的雜湊。公開中繼站沒有保證一定在線，想更穩可以在 `leaderboard.json` 的 `"broker"` 換成自己架的 MQTT 伺服器（`pc/lb_internet.py`）。
+- 學校、宿舍 WiFi 常擋裝置互連（AP 隔離）：在「手動填 IP」填室友電腦的 IP（卡片最下面有自己的 IP），還是不行就大家連同一支手機的熱點。
+- 只用 `start_meter.bat` 的人：設定在 `pc\leaderboard.json`（`{"on": true, "name": "Willy", "group": "", "sort": "u5", "peers": []}`）。
+- 做法是電腦端互相交換再送給顯示器（`L ...` 那一行），所以 USB 模式、WiFi 模式的顯示器都能用；舊韌體收到會直接忽略。
 
 ## 開發者
 
@@ -73,14 +126,19 @@ claude_meter.ino        空的（程式在 meter.cpp）
 meter.cpp               韌體主程式
 dials.h                 第 1 頁錶盤主題（經典／指針／圓環／像素風／復古 VU／極簡大字）
 web_page.h              設定網頁（跟 pc/settings_page.html 內容相同）
+pc_stats.h              第 6 頁：電腦效能（解析 S 那一行、畫面）
 fox_sprites.h / fonts_gen.h   內建小橘狐、字型
 firmware_config/User_Setup.h  TFT_eSPI 的腳位設定（自己編譯才需要）
 pc/
   claude_meter_app.pyw  App：系統匣、設定視窗、本機伺服器、更新韌體（OTA／USB 自動選）
   claude_meter.py       背景程式：讀用量、USB / WiFi 連線
+  leaderboard.py        排行榜：同一個網路的 ClaudeMeter 用 UDP 互相交換用量、排名次
+  lb_internet.py        排行榜跨網路：只用內建模組的迷你 MQTT 用戶端（TLS / WebSocket）＋密語加密
+  pcstats.py            讀 CPU / RAM / GPU 使用率和溫度（ctypes，不用 psutil）
   flasher.py            更新韌體：先試 OTA，不行用 esptool USB 完整燒錄；找序列埠、檢查驅動、組合完整韌體、下載 Releases
   settings_page.html    App 裡的設定頁
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）
+  relay_setup.sh        樹莓派 / Linux 中繼：筆電關機時由它送用量（裝成 systemd 服務）
 tests/                  用假的 ESP32 測燒錄流程
 tools/dial_sim/         錶盤模擬器：在電腦上編譯 dials.h，輸出預覽 PNG／GIF（不用燒錄）
 .github/workflows/build.yml   自動編譯韌體＋exe，推 tag 自動發布 Release
@@ -124,5 +182,11 @@ App 用 USB 完整燒錄時寫入 bootloader、分割表、程式，並把 otada
 ```
 python tests/test_flasher.py build/claude_meter.ino.bin build/claude_meter.ino.bootloader.bin build/claude_meter.ino.partitions.bin
 ```
+
+```
+python tests/test_leaderboard.py
+```
+
+兩台「電腦」在本機用不同 UDP port 互相找到、排名、群組密語隔離、壞封包丟掉、送給顯示器的格式；跨網路用 `tests/fake_mqtt.py`（假的中繼站）測 TCP 和 WebSocket 兩種連法、加密、密語不同解不開。
 
 `tests/fake_esp32.py` 模擬 ESP32 的 ROM 和燒錄 stub（走 TCP），檢查寫入的內容、otadata、NVS 保留和全部清除。
