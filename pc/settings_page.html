@@ -10,6 +10,7 @@
 *{box-sizing:border-box}html{scroll-padding-top:calc(var(--hh,56px) + 64px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC",sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 ::selection{background:var(--acc-soft)}
+html{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}::-webkit-scrollbar-button{display:none}
 a{color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 header{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;padding:0 20px;height:56px;background:var(--bg);border-bottom:1px solid var(--line);font-weight:600;font-size:16px}
@@ -72,7 +73,8 @@ main{max-width:none!important;margin:0!important;padding:8px 0 96px!important}
 /* 寬螢幕：右邊一欄固定顯示顯示器的即時畫面 */
 @media(min-width:1180px){
 .wrap{grid-template-columns:minmax(0,680px) 360px}
-aside#side{display:block;position:sticky;top:calc(var(--hh,56px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,56px) - 16px);overflow:auto;padding-bottom:16px}
+aside#side{display:block;position:sticky;top:calc(var(--hh,56px) + 8px);align-self:start;padding-bottom:16px}
+#side .stat span{padding:7px 12px;font-size:13.5px}#side .stat span:nth-child(odd){font-size:12.5px}#side .card{padding:18px}#side h2{margin-bottom:10px}
 #side .card{animation:paneIn .3s var(--ease)}}
 
 #sideBtn{display:inline-flex;gap:6px;align-items:center;flex:none;font:inherit;font-size:13px;font-weight:500;color:var(--ink2);background:none;border:1px solid var(--line);border-radius:var(--rs);padding:0 10px;height:30px;cursor:pointer}#sideBtn:hover{background:var(--bg2)}#sideBtn svg{width:16px;height:16px}@media(max-width:560px){#sideBtn span{display:none}#sideBtn{padding:0 7px}}
@@ -1351,6 +1353,8 @@ q('#totop').addEventListener('click',()=>scrollTo({top:0,behavior:calm?'auto':'s
 const wide=matchMedia('(min-width:1180px)'),sc=q('#statCard'),sHome=sc.parentNode,sNext=sc.nextElementSibling,aside=q('#side');
 function place(){if(wide.matches){if(sc.parentNode!==aside)aside.appendChild(sc)}else if(sc.parentNode!==sHome)sHome.insertBefore(sc,sNext)}
 wide.addEventListener('change',place);place();
+// 右欄比視窗高時：先跟著頁面捲到底部露出來再黏住，不另外出現捲軸
+const stick=()=>{aside.style.top=Math.min(q('header').offsetHeight+8,innerHeight-aside.offsetHeight-8)+'px'};addEventListener('resize',stick);setInterval(stick,1000);stick();
 // 即時畫面：畫面中間跳出來，點外面或按 Esc 關掉
 q('#sideBtn').addEventListener('click',()=>cmMir.on()?q('#mclose').click():cmMir.open());
 // 拖動：按住標題列移動，位置記起來，下次打開在同一個地方
