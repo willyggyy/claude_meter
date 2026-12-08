@@ -45,6 +45,7 @@ except ImportError:
     sys.exit("缺少 pyserial，請先執行：pip install pyserial")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import statusline  # noqa: E402  從 Claude Code 狀態列拿用量（不用打 API）
 import pcstats  # noqa: E402  電腦效能（第 6 頁），只用系統內建的東西，不用另外安裝
 
 # 打包成 exe 時，設定檔和快取放在 exe 旁邊
@@ -939,6 +940,8 @@ def main(argv=None, stop=None):
     ap.add_argument("--no-auto-renew", action="store_true", help="登入過期時不要自動叫 Claude Code 跑一句話續期")
     ap.add_argument("--no-usb", action="store_true", help="不用 USB，只用 WiFi")
     ap.add_argument("--no-wifi", action="store_true", help="不用 WiFi，只用 USB")
+    ap.add_argument("--no-statusline", action="store_true",
+                    help="不要在 Claude Code 裝狀態列（已經裝的會拿掉）；用量只靠用量 API")
     ap.add_argument("--no-pcstats", action="store_true", help="不要送電腦效能（CPU / RAM / GPU）到第 6 頁")
     a = ap.parse_args(argv)
     if stop is None:                 # 直接跑 start_meter.bat：舊版放在程式旁邊的設定，第一次複製到 %APPDATA%\ClaudeMeter
@@ -995,6 +998,17 @@ def main(argv=None, stop=None):
     found = None if a.demo else find_claude_dir()
     if found:
         CLAUDE_DIR = found
+    use_sl = not (a.demo or a.dry_run or a.no_statusline)
+
+    def setup_statusline():
+        if a.demo or a.dry_run:
+            return
+        r = statusline.ensure(CLAUDE_DIR, on=use_sl)
+        if r == "other":
+            print("Claude Code 已經有你自己的狀態列，沒有動它；用量照舊從用量 API 取得"
+                  "（想要即時又不被限流：把自己的狀態列拿掉，重開 App）")
+    setup_statusline()
+    sl_seen = False
     scanner = Scanner(CLAUDE_DIR / "projects")
     usage, backoff = None, a.usage_every
     cache = {} if a.demo else load_cache()
@@ -1078,6 +1092,7 @@ def main(argv=None, stop=None):
                         scanner = Scanner(CLAUDE_DIR / "projects")
                         last_call = hold_until = 0
                         print(f"找到 Claude Code 資料夾：{CLAUDE_DIR}")
+                        setup_statusline()
 
             if a.demo:
                 usage, projects, today = demo_data(time.time() - t0)
@@ -1089,6 +1104,17 @@ def main(argv=None, stop=None):
                 exp_now = token_expiry()
                 if exp_now and exp_now - time.time() < 600 and find_claude_cli():
                     nudge_refresh(not a.no_auto_renew)
+                # Claude Code 狀態列送來的用量：即時、不用打 API。有新的就用它，用量 API 順延
+                sl = statusline.read() if use_sl else None
+                if sl and sl["at"] > (usage or {}).get("at", 0):
+                    usage = sl
+                    last_u5, last_r5 = sl["u5"], sl["r5"]       # 本機 Claude Code 用掉的，不要算成 App / 網頁版
+                    last_call = max(last_call, sl["at"])
+                    save_cache(usage=usage)
+                    if not sl_seen:
+                        sl_seen = True
+                        print(f"[{datetime.now():%H:%M:%S}] 用量改從 Claude Code 狀態列取得：5h {sl['u5']:.0f}%  週 {sl['uw']:.0f}%"
+                              "（Claude Code 在跑時即時更新，不會被限流）")
                 if STATUS.pop("poll_now", False):         # App 按了「立即更新」
                     if time.time() >= hold_until:
                         last_call = 0

@@ -57,6 +57,8 @@ jobs:
         run: python tests/test_updater.py
       - name: 設定放 APPDATA、舊設定自動搬家
         run: python tests/test_appdata.py
+      - name: Claude Code 狀態列取得用量（不打用量 API）
+        run: python tests/test_statusline.py
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
@@ -83,6 +85,8 @@ jobs:
         run: python ../tests/test_pcstats.py
       - name: App 自己更新在 Windows 上換得掉檔案
         run: python ../tests/test_updater.py
+      - name: Claude Code 狀態列（PowerShell 腳本）
+        run: python ../tests/test_statusline.py
       - name: 打包 ClaudeMeter.exe（跟 build_app.bat 一樣的步驟）
         run: |
           python claude_meter_app.pyw --make-icon
