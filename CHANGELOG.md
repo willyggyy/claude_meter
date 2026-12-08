@@ -2,6 +2,18 @@
 
 版本號：`v主.次`，小更新次版號 +1，大改版才進 v2；韌體和電腦端 App 同一個版本號。
 
+## 下一版（還沒發布）
+
+### 5 小時／每週用量改從 Claude Code 狀態列即時取得，不會被限流
+- 以前只能每隔一段時間問用量 API（`/api/oauth/usage`），這個 API 很容易回 429，被限流時數字會停好幾分鐘
+- Claude Code 每次收到回應都會把 5 小時／每週用量（`rate_limits.five_hour` / `seven_day`）傳給「狀態列」指令；App 現在會在 Claude Code 的 `settings.json` 加一個狀態列，用 `%APPDATA%\ClaudeMeter\ClaudeMeter_statusline.ps1` 把資料存成 `statusline.json`，App 每 2 秒讀一次
+- Claude Code 在跑時：用量即時更新，用量 API 自動順延不問；只用 Claude App／網頁版時：照舊問用量 API
+- Claude Code 的狀態列會顯示 `5h 35% | 7d 68%`
+- 已經有自己的狀態列：不會蓋掉（記錄會寫一行說明）；第一次改之前備份成 `settings.json.claudemeter.bak`；`settings.json` 看不懂就不動
+- 設定頁「電腦端 App」多一個開關「從 Claude Code 狀態列取得用量」，關掉會把 App 裝的狀態列拿掉
+- 本機 Claude Code 用掉的用量不會再被誤判成「App / Web」
+- 新增 `pc/statusline.py`、`tests/test_statusline.py`（Linux 和 Windows CI 都跑，Windows 真的執行 PowerShell 腳本）
+
 ## v1.23
 
 ### ClaudeMeter.exe 放在哪裡都能用：設定、快取、記錄改存 `%APPDATA%\ClaudeMeter`

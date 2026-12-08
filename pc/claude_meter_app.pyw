@@ -162,7 +162,8 @@ def single_instance(wait=0):
 
 
 # ---------------------------------------------------------------- App 設定
-DEFAULT_CFG = {"autostart": True, "usage_fast": 60, "usage_every": 300, "first_run": True, "pc_stats": True}
+DEFAULT_CFG = {"autostart": True, "usage_fast": 60, "usage_every": 300, "first_run": True, "pc_stats": True,
+               "statusline": True}
 
 
 def load_cfg():
@@ -223,6 +224,8 @@ class Worker:
         args = ["--usage-fast", str(self.cfg["usage_fast"]), "--usage-every", str(self.cfg["usage_every"])] + self.extra
         if not self.cfg.get("pc_stats", True):
             args.append("--no-pcstats")
+        if not self.cfg.get("statusline", True):
+            args.append("--no-statusline")
         stop = self.stop
 
         def run():
@@ -711,12 +714,15 @@ class App:
                 nxt += "　被限流（可以按「立即更新用量」試一次）"
         u = S.get("usage") or {}
         age = int(now - u["at"]) if u.get("at") else 0
-        if age >= 120:                                  # 數字不是剛拿到的：講清楚是多久以前的
+        if u.get("src") == "statusline" and age < 120:
+            nxt = "即時（從 Claude Code 狀態列，不用問用量 API）"
+        elif age >= 120:                                  # 數字不是剛拿到的：講清楚是多久以前的
             nxt += f"　目前數字是 {age // 60} 分鐘前的"
         return {"app": 1, "ver": VERSION, "link": link, "usage": S.get("usage"), "projects": S.get("projects") or [],
                 "ce": S.get("ce") or 0, "lt": S.get("lt"), "lt_ready": S.get("lt_ready"), "login": login, "next": nxt,
                 "cfg": {"usage_fast": self.cfg["usage_fast"], "autostart": bool(self.cfg.get("autostart")),
-                        "pc_stats": bool(self.cfg.get("pc_stats", True))},
+                        "pc_stats": bool(self.cfg.get("pc_stats", True)),
+                        "statusline": bool(self.cfg.get("statusline", True))},
                 "pc": S.get("pc") or {}, "url": self.url}
 
     def set_cfg(self, q):
@@ -725,6 +731,16 @@ class App:
             if v != self.cfg["usage_fast"]:
                 self.cfg["usage_fast"] = v
                 save_cfg(self.cfg)
+                if self.restart_timer:
+                    self.restart_timer.cancel()
+                self.restart_timer = threading.Timer(1.0, self.worker.restart)
+                self.restart_timer.start()
+        if "statusline" in q:
+            on = q["statusline"] == "1"
+            if on != bool(self.cfg.get("statusline", True)):
+                self.cfg["statusline"] = on
+                save_cfg(self.cfg)
+                print(f"[{datetime.now():%H:%M:%S}] 從 Claude Code 狀態列取得用量：{'開' if on else '關'}")
                 if self.restart_timer:
                     self.restart_timer.cancel()
                 self.restart_timer = threading.Timer(1.0, self.worker.restart)

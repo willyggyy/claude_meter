@@ -148,6 +148,7 @@ firmware_config/User_Setup.h  TFT_eSPI 的腳位設定（自己編譯才需要�
 pc/
   claude_meter_app.pyw  App：系統匣、設定視窗、本機伺服器、更新韌體（OTA／USB 自動選）
   claude_meter.py       背景程式：讀用量、USB / WiFi 連線
+  statusline.py         從 Claude Code 狀態列拿 5 小時／每週用量（即時、不打用量 API）
   appdata.py            資料放哪裡：Windows 是 %APPDATA%\ClaudeMeter（舊版 exe 旁邊的設定會自動複製過來）
   leaderboard.py        排行榜：同一個網路的 ClaudeMeter 用 UDP 互相交換用量、排名次
   lb_internet.py        排行榜跨網路：只用內建模組的迷你 MQTT 用戶端（TLS / WebSocket）＋密語加密

@@ -314,6 +314,8 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="seg" style="margin-top:10px"><button class="btn" id="appPoll" type="button">立即更新用量</button><button class="btn" id="appLogin" type="button">登入 Claude</button><button class="btn" id="appFolder" type="button">打開資料夾</button></div>
 <div class="row"><label>使用中多久更新用量（閒著時 5 分鐘一次）</label><b id="v_ufast"></b></div><input type="range" min="30" max="300" step="10" id="ufast">
 <div class="row"><label>開機自動啟動</label></div><div class="seg" id="autoSeg"><button data-a="1">開</button><button data-a="0">關</button></div>
+<div class="row"><label>從 Claude Code 狀態列取得用量</label></div><div class="seg" id="slSeg"><button data-a="1">開</button><button data-a="0">關</button></div>
+<p class="note">開著時 App 會在 Claude Code 加一個狀態列（顯示 5h / 7d 用量），Claude Code 在跑時用量即時更新、不會被限流。你已經有自己的狀態列就不會動它。只用 Claude App／網頁版時照舊問用量 API。</p>
 <div class="row"><label>第 6 頁：電腦效能（CPU / RAM / GPU）</label></div><div class="seg" id="pcSeg"><button data-a="1">開</button><button data-a="0">關</button></div>
 <p class="note">關掉就不送，顯示器按鈕會跳過這一頁。CPU 溫度想要更準：開著 <a href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor" target="_blank" rel="noopener">LibreHardwareMonitor</a>，在選單打開 Options → Remote Web Server，App 會自動改用它的數字。</p>
 <div class="row"><label>記錄</label><span class="applink" id="appLink"></span></div><div id="appLog"></div>
@@ -432,7 +434,7 @@ const EN={
 '顯示器沒有連上：插上 USB 線，或讓顯示器跟電腦在同一個 WiFi':'Display not connected: plug in USB, or put the display and the PC on the same WiFi',
 // 排行榜、第 6 頁電腦效能、錶盤主題、WiFi 訊號（v1.21 之後加的）
 '排行榜':'Leaderboard','錶盤':'Dial','第 5 頁':'Page 5','第 6 頁':'Page 6','第 5 頁（排行榜）':'Page 5 (leaderboard)','第 6 頁（電腦效能）':'Page 6 (PC stats)',
-'第 6 頁：電腦效能（CPU / RAM / GPU）':'Page 6: PC stats (CPU / RAM / GPU)','電腦效能':'PC stats','關閉':'Off',
+'第 6 頁：電腦效能（CPU / RAM / GPU）':'Page 6: PC stats (CPU / RAM / GPU)','從 Claude Code 狀態列取得用量':'Get usage from the Claude Code status line','開著時 App 會在 Claude Code 加一個狀態列（顯示 5h / 7d 用量），Claude Code 在跑時用量即時更新、不會被限流。你已經有自己的狀態列就不會動它。只用 Claude App／網頁版時照舊問用量 API。':'When on, the App adds a status line to Claude Code (showing 5h / 7d usage). While Claude Code runs, usage updates live and never gets rate-limited. If you already have your own status line it is left alone. When you only use the Claude app / website, the usage API is still used.','即時（從 Claude Code 狀態列，不用問用量 API）':'Live (from the Claude Code status line, no usage API needed)','電腦效能':'PC stats','關閉':'Off',
 '關掉就不送，顯示器按鈕會跳過這一頁。CPU 溫度想要更準：開著':'When off nothing is sent and the button skips this page. For a more accurate CPU temperature, run',
 '，在選單打開 Options → Remote Web Server，App 會自動改用它的數字。':', turn on Options → Remote Web Server in its menu, and the App switches to its readings automatically.',
 '排行榜（跟室友的顯示器連動）':'Leaderboard (linked with your roommates\' displays)','參加排行榜':'Join the leaderboard',
@@ -1176,6 +1178,7 @@ async function appTick(){
     if(document.activeElement!==$('#ufast')){$('#ufast').value=s.cfg.usage_fast;$('#v_ufast').textContent=s.cfg.usage_fast+T(' 秒')}
     $$('#autoSeg button').forEach(b=>b.classList.toggle('on',String(+s.cfg.autostart)===b.dataset.a));
     $$('#pcSeg button').forEach(b=>b.classList.toggle('on',String(+s.cfg.pc_stats)===b.dataset.a));
+    $$('#slSeg button').forEach(b=>b.classList.toggle('on',String(+s.cfg.statusline)===b.dataset.a));
     $('#appLink').textContent=s.url||'';
     const l=await api('/app/log?since='+logN);
     if(l.lines.length){const box=$('#appLog'),stick=box.scrollTop+box.clientHeight>=box.scrollHeight-8;box.textContent+=l.lines.join('');if(box.textContent.length>60000)box.textContent=box.textContent.slice(-40000);if(stick)box.scrollTop=box.scrollHeight}
@@ -1193,6 +1196,7 @@ async function appTick(){
   let ft=null;$('#ufast').addEventListener('input',e=>{$('#v_ufast').textContent=e.target.value+T(' 秒');clearTimeout(ft);ft=setTimeout(()=>fetch('/app/set?usage_fast='+e.target.value,{method:'POST'}),600)});
   $$('#autoSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?autostart='+b.dataset.a,{method:'POST'})));
   $$('#pcSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?pc_stats='+b.dataset.a,{method:'POST'})));
+  $$('#slSeg button').forEach(b=>b.addEventListener('click',()=>fetch('/app/set?statusline='+b.dataset.a,{method:'POST'})));
   // App 自己更新
   const updShow=$('#updCard');updShow.style.display='';
   let updT=null,updWas='';
