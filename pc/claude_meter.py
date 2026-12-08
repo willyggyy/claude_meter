@@ -594,6 +594,9 @@ def fetch_usage(token):
     }
 
 
+FLOOR_FORGET = 6 * 3600  # 被限流後放慢的快速間隔，6 小時後就忘掉（以前會永遠卡在最慢）
+ACTIVE_HOLD = 10 * 60    # 偵測到用量增加（App／網頁版在聊）後，10 分鐘內都用快速間隔（以前只有 3 分鐘）
+MANUAL_MIN_GAP = 30      # 手動「立即更新」最短間隔（秒）
 STALE_AFTER = 30 * 60   # 超過 30 分鐘沒拿到新的用量：螢幕改顯示「--」，不再顯示舊數字
 
 
@@ -898,11 +901,15 @@ def main(argv=None, stop=None):
     last_call = cache.get("last_call", 0)
     hold_until = cache.get("blocked_until", 0)          # 被限流或出錯時，這之前都不問
     fast_floor = cache.get("fast_floor", 0)              # 曾經被限流：快速模式不要比這個更快
+    if fast_floor and time.time() - cache.get("fast_floor_at", 0) > FLOOR_FORGET:
+        fast_floor = 0                                   # 很久以前的限流：忘掉，恢復設定的快速間隔
+    ok_streak = 0                                        # 連續成功幾次（用來慢慢把 fast_floor 降回來）
     last_active = 0
+    active_until = 0                                     # 用量有增加（App／網頁版在用）：這之前都算使用中
     limited_until = 0                                    # 被限流到什麼時候（顯示用）
 
     def cur_interval():
-        if time.time() - last_active < 180:
+        if time.time() - last_active < 180 or time.time() < active_until:
             return min(a.usage_every, max(a.usage_fast, fast_floor))
         return a.usage_every
 
@@ -934,6 +941,7 @@ def main(argv=None, stop=None):
         except Exception as e:
             print(f"電腦效能讀不到（{e}），第 6 頁先不顯示")
     last_u5, last_r5, ce = (usage or {}).get("u5"), (usage or {}).get("r5"), 0
+    manual_try = 0                                       # 限流中手動更新：原本要等到的時間（失敗就回到這裡）
 
     while not (stop and stop.is_set()):
         try:
@@ -978,8 +986,17 @@ def main(argv=None, stop=None):
                 exp_now = token_expiry()
                 if exp_now and exp_now - time.time() < 600 and find_claude_cli():
                     nudge_refresh(not a.no_auto_renew)
-                if STATUS.pop("poll_now", False) and time.time() >= hold_until:
-                    last_call = 0                       # App 按了「立即更新」
+                if STATUS.pop("poll_now", False):         # App 按了「立即更新」
+                    if time.time() >= hold_until:
+                        last_call = 0
+                    elif time.time() - last_call >= MANUAL_MIN_GAP:
+                        # 被限流中也讓手動更新試一次（這個 API 常常回 429 但馬上又好了）；
+                        # 失敗的話維持原本的等待時間，不會越等越久
+                        last_call, hold_until, manual_try = 0, 0, hold_until
+                        print(f"[{datetime.now():%H:%M:%S}] 限流中，手動更新先試一次")
+                    else:
+                        print(f"[{datetime.now():%H:%M:%S}] 剛剛才問過，{int(MANUAL_MIN_GAP - (time.time() - last_call))} 秒後再按一次")
+
                 if time.time() >= usage_due():
                     token = read_token()
                     used_interval = cur_interval()
@@ -999,12 +1016,27 @@ def main(argv=None, stop=None):
                             last_u5, last_r5 = usage["u5"], usage["r5"]
                             if ce > 0:
                                 last_active = time.time()
+                                active_until = time.time() + ACTIVE_HOLD
                             backoff = a.usage_every
-                            hold_until = 0
+                            hold_until = manual_try = 0
+                            ok_streak += 1
+                            if fast_floor and ok_streak >= 10:   # 一陣子沒被限流：快速模式慢慢加快回來
+                                fast_floor = max(a.usage_fast, fast_floor - 15)
+                                if fast_floor <= a.usage_fast:
+                                    fast_floor = 0
+                                ok_streak = 0
+                                save_cache(fast_floor=fast_floor)
                             save_cache(usage=usage, blocked_until=0)
                             print(f"[{datetime.now():%H:%M:%S}] 5h {usage['u5']:.0f}%  週 {usage['uw']:.0f}%"
                                   f"  （下次 {cur_interval()} 秒後）")
                         except urllib.error.HTTPError as e:
+                            ok_streak = 0
+                            if e.code == 429 and manual_try:     # 手動試的那次也被限流：回到原本的等待
+                                hold_until = limited_until = manual_try
+                                manual_try = 0
+                                save_cache(blocked_until=hold_until)
+                                print(f"還在限流，{int(hold_until - time.time())} 秒後再自動試")
+                                continue
                             if e.code == 429:
                                 ra = e.headers.get("Retry-After") if e.headers else None
                                 wait = int(ra) if ra and ra.isdigit() else min(backoff * 2, 1800)
@@ -1013,7 +1045,7 @@ def main(argv=None, stop=None):
                                 if used_interval < a.usage_every:    # 快速模式被限流：以後快速模式慢一點
                                     fast_floor = min(a.usage_every, max(int(used_interval * 1.5), 90))
                                     print(f"快速更新太頻繁了，之後使用中改成每 {fast_floor} 秒一次")
-                                save_cache(blocked_until=hold_until, fast_floor=fast_floor)
+                                save_cache(blocked_until=hold_until, fast_floor=fast_floor, fast_floor_at=time.time())
                                 print(f"用量 API 被限流，{backoff // 60} 分 {backoff % 60} 秒後再試"
                                       f"{'（螢幕先顯示上次的數字）' if usage else ''}")
                             elif e.code in (401, 403):
