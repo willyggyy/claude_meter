@@ -9,239 +9,230 @@ static const char WEB_PAGE[] PROGMEM = R"rawliteral(
 <meta name="theme-color" content="#d97757"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Claude Meter">
 <title>用量顯示器設定</title>
 <style>
-:root{--bg:#0a0c10;--bg2:#10141a;--card:#141920cc;--card2:#181e26;--line:#262e38;--line2:#323c48;--ink:#eef0f3;--mute:#8b93a1;--acc:#d97757;--acc2:#f0a07a;--acc3:#b85c3e;--teal:#5ec8b8;--red:#ff6b6b;--amber:#ffb020;--r:16px;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
-*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:calc(var(--hh,58px) + 60px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;min-height:100vh;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
-body::before,body::after{content:"";position:fixed;z-index:-1;width:60vmax;height:60vmax;border-radius:50%;filter:blur(90px);opacity:.16;pointer-events:none;animation:drift 26s ease-in-out infinite alternate}
-body::before{background:var(--acc);top:-25vmax;left:-20vmax}
-body::after{background:var(--teal);bottom:-30vmax;right:-25vmax;animation-delay:-13s;opacity:.1}
-@keyframes drift{to{transform:translate(12vmax,8vmax) scale(1.15)}}
-::selection{background:#d9775766}
-::-webkit-scrollbar{width:10px;height:8px}::-webkit-scrollbar-thumb{background:#2a323c;border-radius:8px;border:2px solid var(--bg)}::-webkit-scrollbar-track{background:transparent}
-header{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;padding:12px 18px;color:#1a0f0a;font-weight:800;font-size:18px;background:linear-gradient(110deg,var(--acc3),var(--acc),var(--acc2),var(--acc),var(--acc3));background-size:300% 100%;animation:hue 12s linear infinite;box-shadow:0 6px 24px #d9775733}
-@keyframes hue{to{background-position:300% 0}}
-header .logo{width:34px;height:34px;flex:none;filter:drop-shadow(0 2px 3px #0004)}
-header .logo .nd{transform-origin:20px 22px;animation:needle 3.2s var(--ease) infinite}
-@keyframes needle{0%,100%{transform:rotate(-60deg)}45%{transform:rotate(48deg)}60%{transform:rotate(34deg)}}
-header .tt{flex:1;line-height:1.15}header .tt small{display:block;font-size:11px;font-weight:600;letter-spacing:.14em;opacity:.7;text-transform:uppercase}
-#live{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;background:#1a0f0a22;padding:5px 10px 5px 8px;border-radius:99px;white-space:nowrap}
-#live i{width:9px;height:9px;border-radius:50%;background:#7a5a4a;position:relative}
-#live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit}
-#live.ok i{background:#1f9d55}#live.ok i::after{animation:ping 1.8s ease-out infinite}
-#live.bad i{background:#c0392b}
-@keyframes ping{from{transform:scale(1);opacity:.8}to{transform:scale(2.8);opacity:0}}
+/* 配色跟著系統：淺色＝白紙＋藍筆，深色＝石墨＋冷藍。九成以上是中性色，只有主要按鈕、滑桿、連結、選取狀態用 --acc */
+:root{color-scheme:light dark;--bg:#fff;--bg2:#f4f4f2;--card:#fff;--line:#e4e4e1;--line2:#d2d2ce;--ink:#141414;--ink2:#3a3a3a;--mute:#6b6b6b;--acc:#1a4be0;--acc-ink:#fff;--acc-soft:#1a4be014;--ok:#1f8a54;--warn:#b26a00;--bad:#c62f2f;--warn-bg:#fff6e5;--bad-bg:#fdeeee;--r:12px;--rs:8px;--ease:cubic-bezier(.2,.7,.2,1)}
+@media(prefers-color-scheme:dark){:root{--bg:#16171a;--bg2:#24252a;--card:#1d1e22;--line:#2c2d33;--line2:#3b3c43;--ink:#ededef;--ink2:#c4c4ca;--mute:#8a8a93;--acc:#ededef;--acc-ink:#16171a;--acc-soft:#ededef17;--ok:#3fbf7f;--warn:#f0a63a;--bad:#ff6b6b;--warn-bg:#2a2210;--bad-bg:#2c1416}}
+*{box-sizing:border-box}html{scroll-padding-top:calc(var(--hh,56px) + 64px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans TC",sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+::selection{background:var(--acc-soft)}
+html{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}::-webkit-scrollbar-button{display:none}
+a{color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;padding:0 20px;height:56px;background:var(--bg);border-bottom:1px solid var(--line);font-weight:600;font-size:16px}
+header .logo{width:26px;height:26px;flex:none;color:var(--ink)}
+header .tt{flex:1;line-height:1.2;letter-spacing:-.01em}header .tt small{display:none}
+#live{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap}
+#live i{width:7px;height:7px;border-radius:50%;background:var(--line2)}
+#live.ok i{background:var(--ok)}#live.bad i{background:var(--bad)}
+#lang{font:inherit;font-size:13px;font-weight:500;color:var(--ink2);background:none;border:1px solid var(--line);border-radius:var(--rs);padding:0 10px;height:30px;cursor:pointer;flex:none}
+#lang:hover{background:var(--bg2)}
 .wrap{display:block}
-nav#jump{position:sticky;top:var(--hh,58px);z-index:3;display:flex;gap:6px;padding:8px 10px;background:#0a0c10d9;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #ffffff0d}
-nav#jump .grp{flex:1;min-width:0}
-nav#jump a{display:block;color:var(--mute);text-decoration:none;border-radius:12px;transition:color .25s,background .25s,transform .2s var(--spring)}
-nav#jump .tab{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 4px;font-size:12.5px;font-weight:600;white-space:nowrap;border:1px solid transparent}
-nav#jump .tab i{font-style:normal;font-size:18px;line-height:1.2}
-nav#jump a:hover{color:var(--ink);background:#ffffff0a}nav#jump a:active{transform:scale(.94)}
-nav#jump .on .tab{color:var(--acc2);background:#d977571f;border-color:#d9775755}
-nav#jump .subs{display:none}
-.pane{display:none}.pane.on{display:block;animation:fadeIn .35s var(--ease)}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pane{display:none}.pane.on{display:block;animation:paneIn .28s var(--ease)}
+.pane.on>.card{animation:paneIn .34s var(--ease) both}.pane.on>.card:nth-child(2){animation-delay:.04s}.pane.on>.card:nth-child(3){animation-delay:.08s}.pane.on>.card:nth-child(n+4){animation-delay:.12s}
+@keyframes paneIn{from{opacity:0;transform:translateY(8px)}}
+@keyframes pop{40%{transform:scale(1.18)}}
+nav#jump a{color:var(--mute);text-decoration:none;transition:color .15s,background .15s}
+nav#jump a:hover{color:var(--ink)}
+nav#jump .brand{display:none}
+aside#side{display:none}
+/* 手機：底部分頁列，選到的那格有一塊底色滑過去 */
+@media(max-width:899px){
+nav#jump{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--bg);background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav#jump .grp{flex:1;min-width:0;position:relative;z-index:1}
+nav#jump .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 6px;font-size:11.5px;font-weight:500;white-space:nowrap;border-radius:10px}
+nav#jump .tab svg{width:22px;height:22px;transition:transform .2s var(--ease)}
+nav#jump .tab:active svg{transform:scale(.86)}
+nav#jump .on .tab{color:var(--ink);font-weight:600}nav#jump .on .tab svg{animation:pop .36s var(--ease)}
+nav#jump .subs,nav#jump .chev{display:none}
+#tabInd{position:absolute;top:6px;left:0;height:calc(100% - 12px - env(safe-area-inset-bottom));border-radius:10px;background:var(--bg2);transition:transform .34s cubic-bezier(.3,1.3,.5,1),width .34s var(--ease);z-index:0}
+main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
+#toast{bottom:calc(88px + env(safe-area-inset-bottom))!important}
+#totop{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+}
+/* 電腦：左邊一條窄圖示欄，滑鼠移過去就滑出文字和子項目 */
 @media(min-width:900px){
-.wrap{display:grid;grid-template-columns:200px minmax(0,660px);gap:22px;justify-content:center;padding:0 18px}
-nav#jump{flex-direction:column;align-self:start;top:calc(var(--hh,58px) + 14px);margin-top:14px;padding:10px;border:1px solid var(--line);border-radius:var(--r);background:#12171ecc}
-nav#jump .tab{flex-direction:row;gap:10px;padding:9px 12px;font-size:15px}
-nav#jump .on .subs{display:block;margin:2px 0 8px 22px;padding-left:12px;border-left:1px solid var(--line)}
-nav#jump .subs a{font-size:13px;padding:4px 8px;border-radius:8px}
-nav#jump .subs a.on{color:var(--ink);background:#ffffff0d}
-main{margin:0;padding-left:0;padding-right:0}}
-main{max-width:660px;margin:0 auto;padding:8px 14px 90px}
-.card{position:relative;background:linear-gradient(180deg,#1a2029e6,#12171ee6);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:14px 0;box-shadow:0 1px 0 #ffffff08 inset,0 10px 30px -12px #000a;transition:transform .35s var(--ease),border-color .35s,box-shadow .35s}
-.card::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(135deg,#d9775700,#d97757aa,#5ec8b800 60%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .4s;pointer-events:none}
-.card:hover{border-color:var(--line2);box-shadow:0 1px 0 #ffffff0a inset,0 16px 40px -14px #000c}.card:hover::before{opacity:.8}
-.fx .card.rv{opacity:0;transform:translateY(22px) scale(.985)}
-.fx .card{transition:opacity .6s var(--ease),transform .6s var(--ease),border-color .35s,box-shadow .35s}
-h2{display:flex;align-items:center;gap:10px;font-size:16px;margin:0 0 10px;color:var(--ink);letter-spacing:.02em}
-h2[data-i]::before{content:attr(data-i);display:grid;place-items:center;width:32px;height:32px;flex:none;font-size:17px;border-radius:10px;background:linear-gradient(135deg,#d9775733,#5ec8b81f);box-shadow:0 0 0 1px #ffffff10 inset;transition:transform .4s var(--spring)}
-.card:hover h2[data-i]::before{transform:rotate(-8deg) scale(1.1)}
-h3{font-size:15px;margin:14px 0 2px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 4px}
-.row label{flex:1;color:#cfd4db}
-.row b{font-variant-numeric:tabular-nums;min-width:64px;text-align:center;font-size:14px;color:var(--acc2);background:#d977571a;border:1px solid #d9775733;padding:1px 9px;border-radius:99px;transition:transform .25s var(--spring),background .25s}
-.row b:empty{visibility:hidden}.row b.bump{transform:scale(1.14);background:#d977573a}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer;--p:50%;margin:2px 0}
-input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc3),var(--acc) calc(var(--p) - 2%),var(--acc2) var(--p),#252c35 var(--p))}
-input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:#252c35}
-input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc3),var(--acc2))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#fff;border:4px solid var(--acc);box-shadow:0 2px 8px #0008,0 0 0 0 #d9775755;transition:transform .2s var(--spring),box-shadow .25s}
-input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:4px solid var(--acc);box-shadow:0 2px 8px #0008;transition:transform .2s var(--spring)}
-input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 2px 8px #0008,0 0 0 7px #d9775730}
-input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2);box-shadow:0 2px 8px #0008,0 0 0 10px #d9775740}
-input[type=range]:active::-moz-range-thumb{transform:scale(1.2)}
-input[type=range]:focus-visible{outline:none}input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px #5ec8b866}
-.seg{display:flex;gap:7px;flex-wrap:wrap}
-.seg button,.btn{position:relative;overflow:hidden;font:inherit;font-size:15px;border:1px solid var(--line);background:linear-gradient(180deg,#1f262f,#1a2028);color:var(--ink);border-radius:11px;padding:8px 13px;min-height:42px;cursor:pointer;transition:transform .18s var(--spring),background .25s,border-color .25s,color .25s,box-shadow .25s}
-.seg button:hover,.btn:hover{border-color:#3a4552;background:linear-gradient(180deg,#252d37,#1d242d);transform:translateY(-1px)}
-.seg button:active,.btn:active{transform:scale(.95)}
-.seg button.on{background:linear-gradient(135deg,var(--acc2),var(--acc) 55%,var(--acc3));color:#1a0f0a;border-color:transparent;font-weight:700;box-shadow:0 4px 16px -4px #d97757aa;animation:pop .35s var(--spring)}
-@keyframes pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
-.btn.main{display:block;background:linear-gradient(135deg,var(--acc2),var(--acc) 50%,var(--acc3));color:#1a0f0a;border:0;font-weight:800;width:100%;font-size:16px;margin:10px 0 4px;box-shadow:0 8px 22px -8px #d97757cc;letter-spacing:.03em}
-.btn.main::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,#ffffff55,transparent);transform:skewX(-20deg);animation:sheen 3.6s ease-in-out infinite}
-@keyframes sheen{0%,60%{left:-60%}100%{left:130%}}
-.btn.main:hover{background:linear-gradient(135deg,#f6b08e,var(--acc2) 40%,var(--acc));box-shadow:0 12px 28px -8px #d97757}
-.btn.small{min-height:34px;padding:4px 11px;font-size:14px}
-.btn:disabled{opacity:.45;cursor:default;transform:none!important;filter:grayscale(.4)}.btn:disabled::after{display:none}
-.rip{position:absolute;border-radius:50%;background:#ffffff59;transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
-@keyframes rip{to{transform:scale(4);opacity:0}}
-.note{color:var(--mute);font-size:13px;margin:6px 0}.note b{color:#c9ced6}.warn{color:var(--amber)}.err{color:var(--red)}
-p.note.warn,div.note.warn{background:#ffb0200f;border:1px solid #ffb02033;border-left:3px solid var(--amber);padding:8px 10px;border-radius:10px;animation:fadeIn .4s var(--ease)}
-p.note.err{background:#ff6b6b0f;border-left:3px solid var(--red);padding:6px 10px;border-radius:8px;animation:shake .4s}
-@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}}
-.stat{display:grid;grid-template-columns:auto 1fr;gap:0;font-size:15px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1116}
-.sgw{font-style:normal;white-space:nowrap}.sig{font-style:normal;display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-1px;margin-right:4px}.sig i{width:4px;border-radius:1px;background:#3a4350}.sig i.on{background:#3ecf8e}
-.stat span{padding:7px 12px;border-bottom:1px solid #1e252e}.stat span:nth-last-child(-n+2){border-bottom:0}
-.stat span:nth-child(odd){color:var(--mute);font-size:13.5px;background:#ffffff05;display:flex;align-items:center}
+body{padding-left:64px}
+header .logo{display:none}header{padding:0 32px}
+nav#jump{position:fixed;left:0;top:0;bottom:0;z-index:8;width:64px;display:flex;flex-direction:column;gap:2px;padding:12px 10px;background:var(--bg);border-right:1px solid var(--line);overflow:hidden;transition:width .16s var(--ease),box-shadow .16s var(--ease)}
+nav#jump.open{width:248px;box-shadow:16px 0 40px #00000038}
+nav#jump .brand{display:flex;align-items:center;gap:12px;height:44px;padding:0 6px;margin-bottom:14px;color:var(--ink);font-weight:600;font-size:15px;white-space:nowrap}
+nav#jump .brand svg{width:30px;height:30px;padding:5px;border-radius:8px;background:var(--ink);color:var(--bg)}
+nav#jump .tab{display:flex;align-items:center;gap:14px;height:44px;padding:0 12px;border-radius:var(--rs);font-size:14.5px;font-weight:500;white-space:nowrap}
+nav#jump .tab svg{width:20px;height:20px}
+nav#jump .tab:hover{background:var(--bg2)}
+nav#jump .on .tab{color:var(--ink);background:var(--bg2)}
+nav#jump .tab span,nav#jump .brand span{opacity:0;transform:translateX(-8px);transition:opacity .12s,transform .14s var(--ease)}
+nav#jump.open .tab span,nav#jump.open .brand span{opacity:1;transform:none;transition-delay:.03s}
+nav#jump .chev{width:15px;height:15px;margin-left:auto;opacity:0;transition:opacity .12s,transform .18s var(--ease)}nav#jump.open .chev{opacity:.55;transition-delay:.03s}nav#jump.open.picked .on .chev{transform:rotate(90deg);opacity:.9}
+#lbSetBtn{display:none!important}
+nav#jump .subs{display:grid;grid-template-rows:0fr;transition:grid-template-rows .18s var(--ease)}
+nav#jump .subs>div{min-height:0;overflow:hidden;margin-left:21px;padding-left:12px;border-left:1px solid var(--line)}
+nav#jump.open.picked .on .subs{grid-template-rows:1fr}
+nav#jump .subs a{display:block;font-size:13.5px;padding:5px 10px;white-space:nowrap;border-radius:6px}
+nav#jump .subs a.on{color:var(--ink);font-weight:500}
+nav#jump .subs>div>a:first-child{margin-top:4px}nav#jump .subs>div>a:last-child{margin-bottom:8px}
+.wrap{display:grid;grid-template-columns:minmax(0,680px);justify-content:center;gap:36px;padding:0 32px}
+main{max-width:none!important;margin:0!important;padding:8px 0 96px!important}
+#totop{left:80px}}
+/* 寬螢幕：右邊一欄固定顯示顯示器的即時畫面 */
+@media(min-width:1180px){
+.wrap{grid-template-columns:minmax(0,680px) 360px}
+aside#side{display:block;position:sticky;top:calc(var(--hh,56px) + 8px);align-self:start;padding-bottom:16px}
+#side .stat span{padding:7px 12px;font-size:13.5px}#side .stat span:nth-child(odd){font-size:12.5px}#side .card{padding:18px}#side h2{margin-bottom:10px}
+#side .card{animation:paneIn .3s var(--ease)}}
+
+#sideBtn{display:inline-flex;gap:6px;align-items:center;flex:none;font:inherit;font-size:13px;font-weight:500;color:var(--ink2);background:none;border:1px solid var(--line);border-radius:var(--rs);padding:0 10px;height:30px;cursor:pointer}#sideBtn:hover{background:var(--bg2)}#sideBtn svg{width:16px;height:16px}@media(max-width:560px){#sideBtn span{display:none}#sideBtn{padding:0 7px}}
+main{max-width:640px;margin:0 auto;padding:12px 16px 96px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:16px 0}
+h2{font-size:16px;font-weight:600;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:14.5px;font-weight:600;margin:20px 0 8px}h3:first-of-type{margin-top:4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 6px}
+.row label{flex:1;color:var(--ink2)}
+.row b{font-weight:500;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;min-width:56px;text-align:right}
+.row b:empty{visibility:hidden}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;cursor:pointer;--p:50%;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--acc) var(--p),var(--bg2) var(--p))}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--bg2)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--card);border:1.5px solid var(--acc);box-shadow:0 1px 3px #0003;transition:transform .15s}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--card);border:1.5px solid var(--acc)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range]:focus-visible{outline:none}input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--acc-soft)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}#pgRow{flex-wrap:nowrap}#pgRow button{flex:1;min-width:0;padding:0;font-variant-numeric:tabular-nums}
+.seg button,.btn{font:inherit;font-size:14px;font-weight:500;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--rs);padding:0 14px;min-height:38px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s}
+.seg button:hover,.btn:hover{background:var(--bg2)}
+.seg button:active,.btn:active{transform:scale(.97)}
+.seg button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.main{display:block;width:100%;min-height:44px;margin:12px 0 4px;background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600;font-size:15px}
+.btn.main:hover{background:var(--acc);filter:brightness(1.08)}
+.btn.small{min-height:32px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.note{color:var(--mute);font-size:13.5px;margin:8px 0}.note b{color:var(--ink2);font-weight:600}.warn{color:var(--warn)}.err{color:var(--bad)}
+p.note.warn,div.note.warn{background:var(--warn-bg);color:var(--ink2);border:1px solid var(--line);border-left:3px solid var(--warn);padding:10px 12px;border-radius:var(--rs)}
+p.note.err{background:var(--bad-bg);color:var(--ink2);border-left:3px solid var(--bad);padding:8px 12px;border-radius:var(--rs)}
+@keyframes fadeIn{from{opacity:0}}
+.stat{display:grid;grid-template-columns:auto 1fr;font-size:14px;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
+.sgw{font-style:normal;white-space:nowrap}.sig{font-style:normal;display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-1px;margin-right:4px}.sig i{width:3px;border-radius:1px;background:var(--line2)}.sig i.on{background:var(--ink)}
+.stat small{color:var(--mute);font-size:13px}.stat span{padding:8px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.stat span:nth-last-child(-n+2){border-bottom:0}
+.stat span:nth-child(odd){color:var(--mute);background:var(--bg2);font-size:13px;display:flex;align-items:center}
 .stat:not(:has(span)){padding:12px;color:var(--mute);display:block}
-.stat:not(:has(span))::after{content:"";display:block;height:10px;margin-top:8px;border-radius:6px;background:linear-gradient(90deg,#1b2129,#2a323c,#1b2129);background-size:200% 100%;animation:shim 1.2s linear infinite}
-@keyframes shim{to{background-position:-200% 0}}
-input[type=text],input[type=password],select{font:inherit;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:#0d1116;color:var(--ink);margin:5px 0;transition:border-color .25s,box-shadow .25s}
-input[type=text]:focus,input[type=password]:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px #d9775733}
+input[type=text],input[type=password],select{font:inherit;font-size:15px;height:40px;padding:0 12px;border-radius:var(--rs);border:1px solid var(--line2);background:var(--card);color:var(--ink);margin:6px 0}
+input[type=text]:focus,input[type=password]:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
 input[type=text],input[type=password]{width:100%}
-#nets{margin:8px 0;border-radius:12px;overflow:hidden}#nets:not(:empty){border:1px solid var(--line)}
-.net{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .2s,padding .25s var(--ease);animation:fadeIn .35s var(--ease) both}
-.net:nth-child(2){animation-delay:.04s}.net:nth-child(3){animation-delay:.08s}.net:nth-child(4){animation-delay:.12s}.net:nth-child(5){animation-delay:.16s}.net:nth-child(n+6){animation-delay:.2s}
-.net:last-child{border-bottom:0}.net:hover{background:#d977571a;padding-left:18px}.net .note{margin:0}
-.chk{display:flex;gap:8px 16px;flex-wrap:wrap}.chk label{display:flex;gap:8px;align-items:center;cursor:pointer}
-.chk input{-webkit-appearance:none;appearance:none;flex:none;width:20px;height:20px;margin:0;border-radius:6px;border:1.5px solid #3a4552;background:#0d1116;display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}
-.chk input::after{content:"";width:5px;height:10px;border:solid #1a0f0a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);margin-top:-2px;transition:transform .25s var(--spring)}
+#nets{margin:10px 0;border-radius:var(--rs);overflow:hidden}#nets:not(:empty){border:1px solid var(--line)}
+.net{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.net:last-child{border-bottom:0}.net:hover{background:var(--bg2)}.net .note{margin:0}
+.chk{display:flex;gap:8px 18px;flex-wrap:wrap}.chk label{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--ink2)}
+.chk input{-webkit-appearance:none;appearance:none;flex:none;width:18px;height:18px;margin:0;border-radius:5px;border:1.5px solid var(--line2);background:var(--card);display:grid;place-items:center;cursor:pointer}
+.chk input::after{content:"";width:4px;height:9px;border:solid var(--acc-ink);border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);margin-top:-2px}
 .chk input:checked{background:var(--acc);border-color:var(--acc)}.chk input:checked::after{transform:rotate(45deg) scale(1)}
 .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.slot{border:1.5px dashed var(--line2);border-radius:13px;padding:8px;text-align:center;cursor:pointer;position:relative;background:#0f1318;transition:transform .25s var(--spring),border-color .25s,background .25s,box-shadow .25s}
-.slot:hover{transform:translateY(-2px);border-color:#4a5666;box-shadow:0 8px 20px -10px #000}
-.slot.has{border-style:solid;border-color:#2f3a46}.slot.drag{border-color:var(--acc);background:#d977571f;transform:scale(1.04);box-shadow:0 0 0 4px #d9775726}
-.slot canvas{width:84px;height:84px;image-rendering:pixelated;display:block;margin:0 auto 4px;background:#07090c;border-radius:9px;box-shadow:0 0 0 1px #ffffff0d inset}
-.slot .t{font-size:13px;font-weight:600}.slot .i{font-size:11px;color:var(--mute);min-height:16px;word-break:break-all}
-.slot .x{position:absolute;top:4px;right:4px;border:0;background:#2a1b1b;color:var(--red);border-radius:8px;width:26px;height:26px;cursor:pointer;display:none;transition:transform .2s var(--spring),background .2s}
-.slot .x:hover{background:#4a1f1f;transform:rotate(90deg)}
+.slot{border:1px dashed var(--line2);border-radius:var(--r);padding:8px;text-align:center;cursor:pointer;position:relative;transition:border-color .15s,background .15s}
+.slot:hover{border-color:var(--mute)}
+.slot.has{border-style:solid;border-color:var(--line)}.slot.drag{border-color:var(--acc);background:var(--acc-soft)}
+.slot canvas{width:84px;height:84px;image-rendering:pixelated;display:block;margin:0 auto 4px;background:#07090c;border-radius:6px}
+.slot .t{font-size:13px;font-weight:600}.slot .i{font-size:12px;color:var(--mute);min-height:16px;word-break:break-all}
+.slot .x{position:absolute;top:4px;right:4px;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:6px;width:26px;height:26px;cursor:pointer;display:none;font-size:13px}
+.slot .x:hover{color:var(--bad);border-color:var(--bad)}
 .slot.has .x{display:block}
 .nudge{display:none;gap:3px;justify-content:center;margin-top:4px}.slot.has .nudge{display:flex}
-.nudge button{font:inherit;font-size:13px;border:1px solid var(--line);background:#1d232b;color:var(--ink);border-radius:7px;width:25px;height:28px;padding:0;cursor:pointer;transition:transform .15s var(--spring),background .2s}
-.nudge button:hover{background:#2a323c}.nudge button:active{background:var(--acc);color:#1a0f0a;transform:scale(.88)}
-.pos{font-size:11px;color:var(--teal);min-height:14px}
-.slot.trial{border:2px dashed var(--acc);background:#2a1d17;animation:trial 1.6s ease-in-out infinite}
-@keyframes trial{50%{box-shadow:0 0 0 5px #d9775726}}
+.nudge button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;width:26px;height:28px;padding:0;cursor:pointer}
+.nudge button:hover{background:var(--bg2)}.nudge button:active{background:var(--ink);color:var(--bg)}
+.pos{font-size:12px;color:var(--mute);min-height:14px}
+.slot.trial{border:1.5px solid var(--acc);background:var(--acc-soft)}
 .tbar{display:none;gap:4px;justify-content:center;margin-top:6px}.slot.trial .tbar{display:flex}
-.tbar button{font:inherit;font-size:13px;border:0;border-radius:8px;padding:5px 10px;cursor:pointer;transition:transform .15s var(--spring)}.tbar button:active{transform:scale(.92)}
-.tbar .ok{background:var(--acc);color:#1a0f0a;font-weight:700}.tbar .no{background:#2a323c;color:var(--ink)}
-#mirror{position:fixed;right:14px;bottom:14px;z-index:6;background:#141920eb;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line2);border-radius:16px;padding:9px;box-shadow:0 20px 50px #000c,0 0 0 1px #d9775722;animation:mirrorIn .45s var(--spring)}
-@keyframes mirrorIn{from{opacity:0;transform:translateY(30px) scale(.9)}}
-#mirror canvas{display:block;width:320px;height:256px;image-rendering:pixelated;border-radius:8px;background:#000}
-.mh{display:flex;gap:8px;align-items:center;margin-bottom:7px;font-size:13px}.mh b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:7px;vertical-align:1px;animation:blink 1.2s steps(2) infinite}
-@keyframes blink{50%{opacity:.2}}
+.tbar button{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;background:var(--card);color:var(--ink)}
+.tbar .ok{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+#mirror{position:fixed;right:24px;bottom:24px;z-index:21;width:min(340px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:10px;box-shadow:0 16px 48px #0006;animation:popIn .2s var(--ease)}#mirror.drag{box-shadow:0 24px 64px #0008;transition:none}
+#mirror canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px;background:#000}
+
+@keyframes popIn{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.mh{display:flex;gap:8px;align-items:center;margin:-4px -4px 6px;padding:4px;font-size:13px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px}.mh:hover{background:var(--bg2)}#mirror.drag .mh{cursor:grabbing}.mh b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-right:7px;vertical-align:2px}
 .mh span{color:var(--mute);flex:1}
-.mh button{border:0;background:#2a323c;color:var(--ink);border-radius:8px;width:28px;height:26px;cursor:pointer;transition:background .2s,transform .2s var(--spring)}.mh button:hover{background:#c0392b;transform:rotate(90deg)}
-#mnote{font-size:12px;color:var(--amber);min-height:0}
-html[lang=en] header .tt small{display:none}
-@media(max-width:560px){#mirror canvas{width:224px;height:179px}header .tt small{display:none}}
-.prog{position:relative;height:12px;background:#0d1116;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
-.prog i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--teal),#8fe3d6);background-size:200% 100%;transition:width .35s var(--ease);position:relative;box-shadow:0 0 12px #5ec8b866}
-.prog i::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,#ffffff2e 0 8px,transparent 8px 16px);background-size:22.6px 100%;animation:stripe .7s linear infinite}
-@keyframes stripe{to{background-position:22.6px 0}}
-#appLog{background:#06080b;border:1px solid #1b2129;border-radius:12px;padding:9px 11px;font:12px/1.5 Consolas,"DejaVu Sans Mono",monospace;color:#b5e6dc;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0;box-shadow:0 0 0 1px #000 inset}
+.mh button{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:6px;width:28px;height:26px;cursor:pointer}.mh button:hover{color:var(--ink)}
+#mnote{font-size:12px;color:var(--warn)}
+.prog{height:4px;background:var(--bg2);border-radius:4px;overflow:hidden;margin:12px 0}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s var(--ease)}
+#appLog{background:var(--bg2);border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px;font:12px/1.55 ui-monospace,Consolas,"DejaVu Sans Mono",monospace;color:var(--ink2);max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
 #appLog:empty{display:none}
 .applink{font-size:13px;color:var(--mute)}
-details.dev{margin-top:14px;border-top:1px dashed var(--line2);padding-top:6px}
-details.dev summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0;list-style:none;display:flex;align-items:center;gap:8px;transition:color .2s}
+details.dev{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}
+details.dev summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0;list-style:none;display:flex;align-items:center;gap:8px}
 details.dev summary::-webkit-details-marker{display:none}
-details.dev summary::before{content:"▸";display:inline-block;transition:transform .3s var(--spring);color:var(--acc)}
-details.dev[open] summary::before{transform:rotate(90deg)}details.dev summary:hover{color:var(--ink)}
-details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
+details.dev summary::before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .2s}
+details.dev[open] summary::before{transform:rotate(45deg)}details.dev summary:hover{color:var(--ink)}
 #flPort{flex:1;min-width:0}
-.lb{display:flex;flex-direction:column;gap:6px;margin:4px 0 6px}
-.lbr{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#0d1116;animation:fadeIn .4s var(--ease)}
-.lbr.me{border-color:#5ec8b866;background:linear-gradient(90deg,#14302d,#0d1116 70%);box-shadow:0 0 0 1px #5ec8b822 inset}
-.lbr .rk{grid-row:span 2;font-size:22px;text-align:center;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
-.lbr .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .nm small{color:var(--teal);font-weight:400;margin-left:6px}
-.lbr .eat{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3ddc84;margin-left:7px;vertical-align:2px;box-shadow:0 0 8px #3ddc84;animation:blink 1.2s steps(2) infinite}
-.lbr .v{font-variant-numeric:tabular-nums;color:var(--acc2);font-weight:700;text-align:right}
+.lb{display:flex;flex-direction:column;margin:4px 0 8px;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
+.lbr{display:grid;grid-template-columns:28px 1fr auto;gap:2px 12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.lbr:last-child{border-bottom:0}
+.lbr.me{background:var(--acc-soft)}
+.lbr .rk{grid-row:span 2;font-size:15px;text-align:center;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
+.lbr .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .nm small{color:var(--mute);font-weight:400;margin-left:6px}
+.lbr .eat{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-left:7px;vertical-align:2px}
+.lbr{cursor:pointer;transition:background .15s}.lbr:hover{background:var(--bg2)}
+.lbr .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;display:flex;align-items:center;justify-content:flex-end;gap:6px}.lbr .lch{width:15px;height:15px;color:var(--mute);transition:transform .22s var(--ease)}.lbr.open .lch{transform:rotate(90deg)}
+.lbd{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s var(--ease)}.lbd>div{min-height:0;overflow:hidden}.lbr.open .lbd{grid-template-rows:1fr}
+.lbg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:12px}.lbg div{border:1px solid var(--line);border-radius:var(--rs);padding:8px 10px;background:var(--card)}.lbg span{display:block;font-size:12px;color:var(--mute)}.lbg b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.ach{font-size:13px;color:var(--mute);padding:10px 0 2px}.ach span{color:var(--ink2);margin-right:10px}
+@media(max-width:560px){.lbg{grid-template-columns:1fr 1fr}}
 .lbr .bars{grid-column:2/4;display:flex;gap:10px;font-size:12px;color:var(--mute);align-items:center}
-.lbr .bars i{flex:1;height:5px;border-radius:9px;background:#1f262f;overflow:hidden;display:block}.lbr .bars i b{display:block;height:100%;border-radius:9px;transition:width .6s var(--ease)}
-.lbe{padding:14px;text-align:center;color:var(--mute);border:1px dashed var(--line2);border-radius:12px}
-#toast{position:fixed;bottom:22px;left:50%;z-index:9;transform:translate(-50%,24px) scale(.95);background:linear-gradient(135deg,#262f3a,#1c232c);border:1px solid #3a4552;padding:10px 18px;border-radius:14px;opacity:0;transition:opacity .3s,transform .45s var(--spring);pointer-events:none;max-width:90%;box-shadow:0 14px 36px -8px #000d;font-size:15px}
-#toast[style*="opacity: 1"]{transform:translate(-50%,0) scale(1)}
-#toast::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:10px;vertical-align:1px;box-shadow:0 0 8px var(--acc)}
-#totop{position:fixed;left:16px;bottom:16px;z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid var(--line2);background:#1a2029e6;color:var(--ink);font-size:18px;cursor:pointer;opacity:0;transform:translateY(16px);transition:opacity .3s,transform .35s var(--spring),background .2s;pointer-events:none}
-#totop.show{opacity:1;transform:none;pointer-events:auto}#totop:hover{background:var(--acc);color:#1a0f0a}
-/* ===== 手機版＋用量卡片＋語言按鈕 ===== */
-#lang{font:inherit;font-size:12px;font-weight:800;color:#1a0f0a;background:#1a0f0a22;border:0;border-radius:99px;padding:5px 11px;min-height:30px;cursor:pointer;flex:none;transition:transform .2s var(--spring),background .2s}
-#lang:hover{background:#1a0f0a38}#lang:active{transform:scale(.9)}
+.lbr .bars i{flex:1;height:3px;border-radius:3px;background:var(--bg2);overflow:hidden;display:block}.lbr .bars i b{display:block;height:100%;transition:width .4s var(--ease)}
+.lbe{padding:14px;text-align:center;color:var(--mute)}
+#toast{position:fixed;bottom:24px;left:50%;z-index:9;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--rs);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90%;font-size:14px;box-shadow:0 8px 24px #0003}
+#toast[style*="opacity: 1"]{transform:translate(-50%,0)}
+#totop{position:fixed;left:16px;bottom:16px;z-index:5;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink2);font-size:16px;cursor:pointer;opacity:0;transition:opacity .2s;pointer-events:none}
+#totop.show{opacity:1;pointer-events:auto}#totop:hover{background:var(--bg2)}
 .gauges{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.gauge{text-align:center;background:#0d1116;border:1px solid var(--line);border-radius:14px;padding:12px 8px 10px;--c:var(--teal)}
-.gauge.lv1{--c:var(--amber)}.gauge.lv2{--c:var(--red)}.gauge.lvx{--c:#3a4552}
-.ring{position:relative;max-width:150px;margin:0 auto}
-.ring svg{display:block;width:100%;height:auto;transform:rotate(-90deg)}
-.ring circle{fill:none;stroke-width:11}.ring .tr{stroke:#1c232c}
-.ring .ar{stroke:var(--c);stroke-linecap:round;stroke-dasharray:301.6;stroke-dashoffset:301.6;filter:drop-shadow(0 0 5px var(--c));transition:stroke-dashoffset 1s var(--ease),stroke .4s}
-.gauge.lvx .ar{filter:none}
-.ring .gv{position:absolute;inset:0;display:grid;place-content:center;line-height:1.1}
-.ring .gv b{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.ring .gv b small{font-size:16px;opacity:.6;margin-left:1px}
-.ring .gv span{font-size:12.5px;color:var(--mute);margin-top:2px}
-.gauge .gr{font-size:13px;color:var(--mute);margin-top:8px;font-variant-numeric:tabular-nums;min-height:20px}
-.gauge.lv1 .gr,.gauge.lv2 .gr{color:var(--c)}
-.usemeta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mute);margin:12px 2px 0}.usemeta:empty{display:none}
-.usemeta b{color:var(--ink);font-weight:600;word-break:break-all}
-#qrBox{display:flex;gap:16px;align-items:center;margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#0d1116;animation:fadeIn .4s var(--ease)}
-#qr{width:148px;height:148px;flex:none;image-rendering:pixelated;border-radius:10px;background:#fff}
-#qrUrl{display:block;font-size:17px;color:var(--acc2);word-break:break-all;user-select:all;-webkit-user-select:all}
+.gauge{border:1px solid var(--line);border-radius:var(--rs);padding:14px 16px;--c:var(--ink)}
+.gauge.lv1{--c:var(--warn)}.gauge.lv2{--c:var(--bad)}.gauge.lvx{--c:var(--line2)}
+.gauge .gv span{font-size:13px;color:var(--mute)}
+.gauge .gv b{display:block;font-size:34px;font-weight:600;line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}.gauge .gv b small{font-size:18px;font-weight:500;color:var(--mute);margin-left:1px}
+.gauge.lv1 .gv b,.gauge.lv2 .gv b{color:var(--c)}
+.gauge .bar{height:4px;border-radius:4px;background:var(--bg2);margin:10px 0 8px;overflow:hidden}.gauge .bar i{display:block;height:100%;width:0;background:var(--c);transition:width .6s var(--ease)}
+.gauge .gr{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;min-height:20px}
+.usemeta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;color:var(--mute);margin:14px 0 0}.usemeta:empty{display:none}
+.usemeta b{color:var(--ink);font-weight:500;word-break:break-all}
+#qrBox{display:flex;gap:16px;align-items:center;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:var(--rs)}
+#qr{width:148px;height:148px;flex:none;image-rendering:pixelated;border-radius:6px;background:#fff;padding:6px}
+#qrUrl{display:block;font-size:16px;font-weight:600;word-break:break-all;user-select:all;-webkit-user-select:all}
 @media(max-width:560px){
-header{gap:9px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));font-size:16px}
-header .logo{width:30px;height:30px}
-main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
-.card{padding:14px 13px;margin:10px 0;border-radius:14px}
-.gauges{gap:9px}.ring .gv b{font-size:30px}
+header{padding:0 14px;padding-top:env(safe-area-inset-top);height:calc(52px + env(safe-area-inset-top))}
+main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
+.card{padding:16px 14px;margin:12px 0}
+.gauges{gap:8px}.gauge{padding:12px}.gauge .gv b{font-size:30px}
 .slots{gap:6px}.slot{padding:6px 4px}.slot canvas{width:76px;height:76px}
 .nudge{grid-template-columns:repeat(3,1fr);gap:4px}.slot.has .nudge{display:grid}.nudge button{width:auto;height:32px;font-size:14px}
 .tbar button{padding:7px 10px}
-#mirror{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));padding:8px}
-#mirror canvas{width:100%;height:auto;max-width:320px;margin:0 auto}
+#mirror{padding:8px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom))}
 #qrBox{flex-direction:column;text-align:center}
-#toast{bottom:calc(22px + env(safe-area-inset-bottom))}
+#toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 #totop{bottom:calc(16px + env(safe-area-inset-bottom))}
 }
-@media(max-width:360px){#live span{display:none}#live{padding:7px}}
-@media(hover:none){.card:hover,.slot:hover,.seg button:hover,.btn:hover{transform:none}.card:hover::before{opacity:0}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
+@media(max-width:360px){#live span{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style></head><body>
-<header><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="22" r="16" fill="#1a0f0a" opacity=".9"/><path d="M8 26a12 12 0 0 1 24 0" fill="none" stroke="#5ec8b8" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="26 40"/><path d="M8 26a12 12 0 0 1 24 0" fill="none" stroke="#f0a07a" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 27 12 40"/><g class="nd"><line x1="20" y1="22" x2="20" y2="11" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g><circle cx="20" cy="22" r="3" fill="#fff"/></svg><div class="tt">用量顯示器設定<small>Claude Meter</small></div><div id="live"><i></i><span>連線中…</span></div><button id="lang" type="button" title="Switch to English" data-noi18n>EN</button></header>
+<header><svg class="logo i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5a8 8 0 1 1 15 0"/><path d="M12 14.5l4-5"/><circle cx="12" cy="14.5" r="1.2"/></svg><div class="tt">用量顯示器設定<small>Claude Meter</small></div><div id="live"><i></i><span>連線中…</span></div><button id="sideBtn" type="button" title="即時畫面"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg><span>即時畫面</span></button><button id="lang" type="button" title="Switch to English" data-noi18n>EN</button></header>
 <div class="wrap"><nav id="jump"></nav>
 <main>
-<section class="pane" id="p0" data-t="總覽" data-i="📊">
-<div class="card" id="useCard"><h2 data-i="⏱️" data-n="用量">Claude 用量</h2>
+<section class="pane" id="p0" data-t="總覽">
+<div class="card" id="useCard"><h2 data-n="用量">Claude 用量</h2>
 <div class="gauges">
-<div class="gauge lvx" id="g5"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="tr" cx="60" cy="60" r="48"/><circle class="ar" cx="60" cy="60" r="48"/></svg><div class="gv"><b>--</b><span>5 小時</span></div></div><div class="gr">讀取中…</div></div>
-<div class="gauge lvx" id="gw"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="tr" cx="60" cy="60" r="48"/><circle class="ar" cx="60" cy="60" r="48"/></svg><div class="gv"><b>--</b><span>每週</span></div></div><div class="gr">讀取中…</div></div>
+<div class="gauge lvx" id="g5"><div class="gv"><span>5 小時</span><b>--</b></div><div class="bar"><i></i></div><div class="gr">讀取中…</div></div>
+<div class="gauge lvx" id="gw"><div class="gv"><span>每週</span><b>--</b></div><div class="bar"><i></i></div><div class="gr">讀取中…</div></div>
 </div>
 <div class="usemeta" id="useMeta"></div>
-<div class="seg" id="qrRow" style="margin-top:10px"><button class="btn" id="qrBtn" type="button">📱 用手機打開</button></div>
+<div class="seg" id="qrRow" style="margin-top:10px"><button class="btn" id="qrBtn" type="button">用手機打開</button></div>
 <div id="qrBox" style="display:none"><canvas id="qr" width="1" height="1"></canvas><div><b id="qrUrl"></b><p class="note" id="qrNote"></p></div></div>
 <p class="note" id="homeTip" style="display:none">小技巧：加到主畫面就像一個 App。iPhone：Safari 分享 → 加入主畫面；Android：Chrome 選單 → 加到主畫面。</p></div>
 
-<div class="card"><h2 data-i="📊" data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
-<div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">📺 即時畫面</button></div>
-<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button><button data-pg="4" id="pg5" style="display:none">第 5 頁（排行榜）</button><button data-pg="5" id="pg6" style="display:none">第 6 頁（電腦效能）</button></div></div>
+<div class="card" id="statCard"><h2 data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
+<div class="row"><label>顯示器切到</label></div><div class="seg" id="pgRow"><button data-pg="0" title="第 1 頁">1</button><button data-pg="1" title="第 2 頁">2</button><button data-pg="2" title="第 3 頁">3</button><button data-pg="3" title="第 4 頁（系統）">4</button><button data-pg="4" id="pg5" style="display:none" title="第 5 頁（排行榜）">5</button><button data-pg="5" id="pg6" style="display:none" title="第 6 頁（電腦效能）">6</button></div></div>
 
-<div class="card" id="lbCard"><h2 data-i="🏆" data-n="排行榜">排行榜（跟室友的顯示器連動）</h2>
-<div class="lb" id="lbList"><div class="lbe">讀取中…</div></div>
-<p class="note" id="lbNote"></p>
-<div id="lbSet" style="display:none">
-<div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
-<div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
-<div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 302寢" autocomplete="off">
-<div class="row"><label>跨網路（朋友不在同一個 WiFi 也能比）</label></div><div class="seg" id="lbNet"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
-<p class="note" id="lbNetSt"></p>
-<div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
-<div class="row"><label>找不到室友？手動填他們電腦的 IP（逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
-<button class="btn main" id="lbSave" type="button">儲存</button>
-<p class="note">打開後，這台電腦每 5 秒在<b>同一個網路</b>（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。<b>不會</b>送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；<b>跨網路</b>改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。<br>第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。<span id="lbMyIp"></span></p></div></div>
 </section>
-<section class="pane" id="p1" data-t="螢幕外觀" data-i="🖥️">
-<div class="card"><h2 data-i="🕹️" data-n="畫面樣式">畫面樣式</h2>
+<section class="pane" id="p1" data-t="螢幕外觀">
+<div class="card"><h2 data-n="畫面樣式">畫面樣式</h2>
 <h3>第 1 頁錶盤主題</h3>
-<div class="seg" data-seg="dial"><button data-v="0">📊 經典</button><button data-v="1">⏲️ 指針</button><button data-v="2">⭕ 圓環</button><button data-v="3">👾 像素風</button><button data-v="4">📻 復古 VU</button><button data-v="5">🔢 極簡大字</button></div>
+<div class="seg" data-seg="dial"><button data-v="0">經典</button><button data-v="1">指針</button><button data-v="2">圓環</button><button data-v="3">像素風</button><button data-v="4">復古 VU</button><button data-v="5">極簡大字</button></div>
 <p class="note">點下去螢幕會跳到第 1 頁，指針從 0 掃上來。指針和 VU 表有彈簧阻尼，用量變化時會甩一下再停住；圓環外圈是 5 小時、內圈是每週；像素風的 HP 血條是「還剩多少」。</p>
 <h3>第 3 頁版面</h3>
 <div class="seg" data-seg="p3"><button data-v="0">原本</button><button data-v="1">A 倒數</button><button data-v="2">B 圓環</button><button data-v="3">C1 上下兩條</button><button data-v="4">C2 兩張卡</button></div>
@@ -252,12 +243,12 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="seg" data-seg="fsc"><button data-v="0">只換大數字</button><button data-v="1">全部文字</button></div>
 <p class="note">換了以後比原本寬的字會自動縮小一號，版面不會被撐開。7 段 LCD 只有數字，英文維持原本的字；7 段和科幻的小字也維持原本的（太小看不清楚）。</p></div>
 
-<div class="card"><h2 data-i="🎬" data-n="轉場">換頁轉場</h2>
+<div class="card"><h2 data-n="轉場">換頁轉場</h2>
 <div class="seg" data-seg="trans"><button data-v="0">無</button><button data-v="1">推移</button><button data-v="2">往上推</button><button data-v="3">滑入覆蓋</button><button data-v="4">淡入淡出</button><button data-v="5">百葉窗</button><button data-v="6">像素溶解</button><button data-v="7">圓形展開</button><button data-v="8">CRT 關機</button><button data-v="9">隨機</button></div>
 <div class="row"><label>轉場時間</label><b id="v_tms"></b></div><input type="range" min="120" max="1500" step="20" data-k="tms">
 <p class="note">選了螢幕會自動換一頁給你看。CRT 關機會用兩倍時間（先關再開）。</p></div>
 
-<div class="card"><h2 data-i="☀️" data-n="亮度和畫質">亮度和畫質</h2>
+<div class="card"><h2 data-n="亮度和畫質">亮度和畫質</h2>
 <div class="row"><label>平常亮度</label><b id="v_bri"></b></div><input type="range" min="1" max="100" data-k="bri">
 <div class="row"><label>飽和度</label><b id="v_sat"></b></div><input type="range" min="50" max="250" step="5" data-k="sat">
 <div class="row"><label>對比</label><b id="v_con"></b></div><input type="range" min="70" max="180" step="5" data-k="con">
@@ -265,23 +256,17 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="row"><label>背景</label></div><div class="seg" data-seg="blk"><button data-v="1">純黑</button><button data-v="0">深灰</button></div>
 <div class="row"><label>畫面方向</label></div><div class="seg" data-seg="rot"><button data-v="1">正常</button><button data-v="3">上下顛倒</button></div></div>
 </section>
-<section class="pane" id="p2" data-t="吉祥物" data-i="🦊">
-<div class="card"><h2 data-i="🦊" data-n="吉祥物">吉祥物位置和大小</h2>
-<div class="row"><label>大小</label><b id="v_zoom"></b></div><input type="range" min="80" max="160" step="5" data-k="zoom">
-<div class="row"><label>左右位置</label><b id="v_cx"></b></div><input type="range" min="108" max="152" data-k="cx">
-<div class="row"><label>上下位置（正數往下）</label><b id="v_oy"></b></div><input type="range" min="-24" max="24" data-k="oy">
-<p class="note">往下太多會壓到下面的文字，往上會被橘色標題列切掉；縮小一點就有更多空間可以移。</p>
-<div class="row"><label>花樣什麼時候換</label></div><div class="seg" data-seg="vsw"><button data-v="1">按按鈕換頁時</button><button data-v="0">隨機</button></div>
-<div id="vchBox"><div class="row"><label>隨機換花樣的機率</label><b id="v_vch"></b></div><input type="range" min="0" max="100" step="5" data-k="vch"></div></div>
-
-<div class="card"><h2 data-i="🎞️" data-n="GIF">吉祥物動作（換成自己的 GIF）</h2>
-<div class="seg" style="margin:4px 0 8px"><button class="btn mirrorBtn" type="button">📺 打開即時畫面</button></div>
+<section class="pane" id="p2" data-t="吉祥物">
+<div class="card"><h2 data-n="GIF">吉祥物動作（換成自己的 GIF）</h2>
+<div class="seg" style="margin:4px 0 8px"><button class="btn mirrorBtn" type="button">打開即時畫面</button></div>
 <p class="note">點欄位選圖，或直接把 GIF 拖進去：螢幕會先<b>試播</b>，用 ◀ ▶ ▲ ▼ 調位置、－ ＋ 調大小，滿意按「儲存」才換上，按「取消」就回到原本的。轉檔在這個網頁裡做好再傳給顯示器，背景會自動去掉，頭上的特效（例如 zzz）會留著。每個動作最多 3 段：<b>主動作</b>平常播，<b>花樣 2、3</b> 偶爾出現。整個動作都空著就用小橘狐。</p>
 <div class="row"><label>PNG / JPG 這種靜態圖：一張圖由左到右切成幾格</label><select id="strip"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select></div>
 <div id="slotBox"></div>
-<p class="note" id="fsInfo"></p></div>
+<p class="note" id="fsInfo"></p>
+<div class="row"><label>花樣什麼時候換</label></div><div class="seg" data-seg="vsw"><button data-v="1">按按鈕換頁時</button><button data-v="0">隨機</button></div>
+<div id="vchBox"><div class="row"><label>隨機換花樣的機率</label><b id="v_vch"></b></div><input type="range" min="0" max="100" step="5" data-k="vch"></div></div>
 
-<div class="card"><h2 data-i="🧠" data-n="情緒和睡覺">情緒和睡覺</h2>
+<div class="card"><h2 data-n="情緒和睡覺">情緒和睡覺</h2>
 <div class="row"><label>用量到多少會緊張</label><b id="v_wpct"></b></div><input type="range" min="50" max="100" data-k="wpct">
 <div class="row"><label>哪幾頁會緊張</label></div>
 <div class="chk"><label><input type="checkbox" data-wp="0">第 1 頁</label><label><input type="checkbox" data-wp="1">第 2 頁</label><label><input type="checkbox" data-wp="2">第 3 頁</label><label><input type="checkbox" data-wp="3">第 4 頁</label><label><input type="checkbox" data-wp="4">第 5 頁</label><label><input type="checkbox" data-wp="5">第 6 頁</label></div>
@@ -293,9 +278,26 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="row"><label>吉祥物睡著時</label><b id="v_sbr"></b></div><input type="range" min="0" max="100" data-k="sbr">
 <p class="note">睡著時設 0 就是關掉背光。</p></div>
 </section>
-<section class="pane" id="p3" data-t="連線與更新" data-i="📶">
-<div class="card"><h2 data-i="📶" data-n="WiFi">WiFi</h2>
-<p class="note">在宿舍：把筆電的「行動熱點」打開，頻段選 <b>2.4 GHz</b>（ESP32 只能連 2.4 GHz），再從下面選它。</p>
+<section class="pane" id="plb" data-t="排行榜">
+<div class="card" id="lbCard"><h2 data-n="排行榜">排行榜</h2>
+<div class="lb" id="lbList"><div class="lbe">讀取中…</div></div>
+<p class="note" id="lbNote"></p>
+<button class="btn" id="lbSetBtn" type="button" style="display:none">排行榜設定</button>
+</div>
+<div class="card" id="lbSet" style="display:none"><h2 data-n="排行榜設定">排行榜設定</h2>
+<div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
+<div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
+<div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 team-a" autocomplete="off">
+<div class="row"><label>跨網路（朋友不在同一個 WiFi 也能比）</label></div><div class="seg" id="lbNet"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
+<p class="note" id="lbNetSt"></p>
+<div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
+<div class="row"><label>其他電腦的 IP（自動找不到時填，逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
+<button class="btn main" id="lbSave" type="button">儲存</button>
+<p class="note">同一個網路的電腦會自動出現。朋友在別的網路：雙方打開「跨網路」並填一樣的群組密語。只送出暱稱、用量和 token 數。Windows 跳出防火牆視窗時請按「允許」。<span id="lbMyIp"></span></p></div>
+</section>
+<section class="pane" id="p3" data-t="連線與更新">
+<div class="card"><h2 data-n="WiFi">WiFi</h2>
+<p class="note">只能連 <b>2.4 GHz</b> 的 WiFi。沒有的話，可以開筆電的「行動熱點」並選 2.4 GHz。</p>
 <button class="btn" id="scan">掃描附近的 WiFi</button>
 <div id="nets"></div>
 <input type="text" id="ssid" placeholder="WiFi 名稱" autocomplete="off">
@@ -303,13 +305,13 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <button class="btn main" id="savewifi">儲存並連線</button>
 <p class="note" id="wifimsg"></p></div>
 
-<div class="card"><h2 data-i="🔌" data-n="開機">開機預設連線方式</h2>
+<div class="card"><h2 data-n="開機">開機預設連線方式</h2>
 <div class="seg" data-seg="mode"><button data-v="0">USB 有線</button><button data-v="1">WiFi</button></div>
 <p class="note">開機選單會先停在這個選項，8 秒沒按按鈕就用它。</p>
 <button class="btn" id="reboot">重新開機</button></div>
 
 
-<div class="card" id="appCard" style="display:none"><h2 data-i="💻" data-n="電腦端">電腦端（ClaudeMeter App）</h2>
+<div class="card" id="appCard" style="display:none"><h2 data-n="電腦端">電腦端（ClaudeMeter App）</h2>
 <div class="stat" id="appStat">讀取中…</div>
 <div class="seg" style="margin-top:10px"><button class="btn" id="appPoll" type="button">立即更新用量</button><button class="btn" id="appLogin" type="button">登入 Claude</button><button class="btn" id="appFolder" type="button">打開資料夾</button></div>
 <div class="row"><label>使用中多久更新用量（閒著時 5 分鐘一次）</label><b id="v_ufast"></b></div><input type="range" min="30" max="300" step="10" id="ufast">
@@ -319,18 +321,18 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="row"><label>記錄</label><span class="applink" id="appLink"></span></div><div id="appLog"></div>
 <details class="dev" id="devOpt"><summary>開發者選項（改程式的人才需要）</summary>
 <div class="row"><label>從原始碼編譯韌體</label></div>
-<div class="seg"><button class="btn" id="fwBuild" type="button">🔧 編譯並更新韌體</button><button class="btn" id="fwOnly" type="button">只輸出 .bin</button></div>
+<div class="seg"><button class="btn" id="fwBuild" type="button">編譯並更新韌體</button><button class="btn" id="fwOnly" type="button">只輸出 .bin</button></div>
 <p class="note" id="fwMsg">要先裝 Arduino IDE 2、esp32 套件 2.0.17、TFT_eSPI（改好 User_Setup.h）。每次都會在 claude_meter\firmware 存 .bin、_full.bin（第一次燒錄用）和那一版的原始碼。</p>
 <div class="prog" id="fwProg" style="display:none"><i></i></div>
 <div id="fwTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></details></div>
 
-<div class="card" id="updCard" style="display:none"><h2 data-i="🔄" data-n="App 更新">App 更新</h2>
+<div class="card" id="updCard" style="display:none"><h2 data-n="App 更新">App 更新</h2>
 <p class="note" id="updMsg">查詢中…</p>
-<div class="seg"><button class="btn main" id="updGo" type="button" style="display:none">⬇️ 更新 App</button><button class="btn" id="updChk" type="button">檢查新版</button></div>
+<div class="seg"><button class="btn main" id="updGo" type="button" style="display:none">更新 App</button><button class="btn" id="updChk" type="button">檢查新版</button></div>
 <div class="prog" id="updProg" style="display:none"><i></i></div>
 <p class="note">從 GitHub 下載新的 ClaudeMeter.exe（新版韌體也包在裡面），自己換掉再重開，設定和記錄都會留著。App 開著時每 12 小時會自己查一次。更新完再到下面「更新韌體」按一下，顯示器就是同一版。</p></div>
 
-<div class="card" id="flashCard" style="display:none"><h2 data-i="⚡" data-n="更新韌體">更新韌體</h2>
+<div class="card" id="flashCard" style="display:none"><h2 data-n="更新韌體">更新韌體</h2>
 <p class="note">第一次燒錄、之後的更新都用這裡，<b>不用裝 Arduino IDE</b>。App 會自己選方法：顯示器連得上（WiFi 或 USB）就用 <b>OTA</b> 直接更新；新的板子、舊的分割表、或 OTA 不成功，就改用 <b>USB 線完整燒錄</b>。兩種 .bin（_full 或只有程式的）都可以選。</p>
 <div class="row"><label style="flex:0 0 auto">序列埠</label><select id="flPort"><option value="auto">偵測中…</option></select><button class="btn small" id="flRescan" type="button">重新偵測</button></div>
 <div id="flDrv" class="note warn" style="display:none"></div>
@@ -339,12 +341,12 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <p class="note" id="flSrcNote"></p>
 <input type="file" id="flFile" accept=".bin" style="display:none">
 <div class="chk" style="margin:8px 0"><label><input type="checkbox" id="flUsb">一律用 USB 線完整燒錄</label><label><input type="checkbox" id="flErase">全部清除再燒（WiFi、設定、自訂 GIF 都會清掉；燒完怪怪的才勾）</label></div>
-<button class="btn main" id="flGo" type="button">⚡ 更新韌體</button>
+<button class="btn main" id="flGo" type="button">更新韌體</button>
 <div class="prog" id="flProg" style="display:none"><i></i></div>
 <p class="note" id="flMsg"></p>
 <div id="flTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></div>
 
-<div class="card" id="otaCard"><h2 data-i="📡" data-n="OTA">韌體更新（不用插線）</h2>
+<div class="card" id="otaCard"><h2 data-n="OTA">韌體更新（不用插線）</h2>
 <p class="note">選 GitHub Releases 下載的 <b>claude_meter_vX.bin</b>（不是 _full.bin），或 App 編譯輸出在 firmware 資料夾的同名檔案。用 Arduino IDE 的話：<b>草稿碼 → 匯出已編譯的二進位檔</b>，選 build 資料夾裡的 <b>claude_meter.ino.bin</b>。不要選 bootloader、partitions、merged、_full 那幾個。</p>
 <p class="note warn" id="otaWarn" style="display:none">目前的 Partition Scheme 沒有更新用的空間：先用 USB 燒一次，Tools → Partition Scheme 選「Default 4MB with spiffs」。</p>
 <input type="file" id="otaFile" accept=".bin" style="display:none">
@@ -352,8 +354,8 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="prog" id="otaProg" style="display:none"><i></i></div>
 <p class="note" id="otaMsg"></p></div>
 </section>
-</main></div>
-<div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mfps"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
+</main><aside id="side"></aside></div>
+<div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mdfps"></span><span id="mfps" style="flex:none"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
 <div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
 <script>
@@ -363,16 +365,16 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 {
 const EN={
 '用量顯示器設定':'Meter Settings','Claude 用量顯示器':'Claude Meter','連線中…':'Connecting…','已連線':'Connected','沒連上':'Offline',
-'Claude 用量':'Claude usage','用量':'Usage','5 小時':'5-hour','每週':'Weekly','分':'min','秒':'s','📱 用手機打開':'📱 Open on phone',
+'Claude 用量':'Claude usage','用量':'Usage','5 小時':'5-hour','每週':'Weekly','分':'min','秒':'s','用手機打開':'Open on phone',
 '小技巧：加到主畫面就像一個 App。iPhone：Safari 分享 → 加入主畫面；Android：Chrome 選單 → 加到主畫面。':'Tip: add this page to your home screen and it works like an app. iPhone: Safari Share → Add to Home Screen; Android: Chrome menu → Add to Home screen.',
 // 電腦端卡片
 '電腦端':'PC App','電腦端（ClaudeMeter App）':'PC side (ClaudeMeter App)','讀取中…':'Loading…','立即更新用量':'Refresh usage now','登入 Claude':'Log in to Claude','打開資料夾':'Open folder',
 '使用中多久更新用量（閒著時 5 分鐘一次）':'Usage refresh while active (every 5 min when idle)','開機自動啟動':'Start with Windows','開':'On','關':'Off','記錄':'Log',
-'開發者選項（改程式的人才需要）':'Developer options (only if you edit the code)','從原始碼編譯韌體':'Build firmware from source','🔧 編譯並更新韌體':'🔧 Build & update firmware','只輸出 .bin':'Export .bin only',
+'開發者選項（改程式的人才需要）':'Developer options (only if you edit the code)','從原始碼編譯韌體':'Build firmware from source','編譯並更新韌體':'Build & update firmware','只輸出 .bin':'Export .bin only',
 '要先裝 Arduino IDE 2、esp32 套件 2.0.17、TFT_eSPI（改好 User_Setup.h）。每次都會在 claude_meter\\firmware 存 .bin、_full.bin（第一次燒錄用）和那一版的原始碼。':'Needs Arduino IDE 2, esp32 core 2.0.17 and TFT_eSPI (with the edited User_Setup.h). Every build saves the .bin, the _full.bin (for first-time flashing) and that version\'s source in claude_meter\\firmware.',
 '顯示器':'Display','5 小時 / 每週':'5-hour / weekly','App / 網頁版':'App / web','登入':'Login','下次更新':'Next refresh','馬上更新用量':'Refreshing usage now',
 // 更新韌體
-'更新韌體':'Firmware update','⚡ 更新韌體':'⚡ Update firmware','第一次燒錄、之後的更新都用這裡，':'Use this for the first flash and every later update — ','不用裝 Arduino IDE':'no Arduino IDE needed',
+'更新韌體':'Firmware update','更新韌體':'Update firmware','第一次燒錄、之後的更新都用這裡，':'Use this for the first flash and every later update — ','不用裝 Arduino IDE':'no Arduino IDE needed',
 '。App 會自己選方法：顯示器連得上（WiFi 或 USB）就用':'. The App picks the method: if it can reach the display (WiFi or USB) it uses','直接更新；新的板子、舊的分割表、或 OTA 不成功，就改用':'; for a new board, an old partition table or a failed OTA it falls back to a',
 'USB 線完整燒錄':'full USB flash','。兩種 .bin（_full 或只有程式的）都可以選。':'. Either .bin works (_full or app-only).','序列埠':'Serial port','偵測中…':'Detecting…','重新偵測':'Rescan','韌體來源':'Firmware source','內附':'Bundled','GitHub 最新版':'Latest on GitHub','選擇檔案…':'Choose file…',
 '一律用 USB 線完整燒錄':'Always do a full USB flash','全部清除再燒（WiFi、設定、自訂 GIF 都會清掉；燒完怪怪的才勾）':'Erase everything first (clears WiFi, settings and custom GIFs; only if things act weird after flashing)',
@@ -383,7 +385,7 @@ const EN={
 '要更新顯示器的韌體嗎？':'Update the display\'s firmware?','方法：USB 線完整燒錄':'Method: full USB flash','方法：能用 OTA 就用 OTA，不行再用 USB 線完整燒錄':'Method: OTA if possible, otherwise a full USB flash','（會全部清除：WiFi、設定、自訂 GIF）':'(Erases everything: WiFi, settings, custom GIFs)','（WiFi、設定、自訂 GIF 會保留）':'(WiFi, settings and custom GIFs are kept)','大約 30 秒～3 分鐘，過程中不要拔線。':'Takes about 30 s to 3 min. Don\'t unplug the cable.',
 '要編譯目前資料夾裡的程式，然後直接更新顯示器嗎？更新時不要拔電。':'Build the code in this folder and update the display now? Don\'t unplug it during the update.','沒辦法開始':'Couldn\'t start','更新完成！':'Update complete!',
 // 狀態
-'狀態':'Status','📺 即時畫面':'📺 Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
+'狀態':'Status','顯示器切到':'Show on display','今天':'Today','總使用量':'Total usage','成就':'Achievements','即將推出':'Coming soon','第':'#','名':'','排行榜設定':'Leaderboard settings','收起設定':'Hide settings','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
 'WiFi':'WiFi','電腦':'PC','正在吃':'Working on','沒有':'Nothing','累計 token':'Total tokens','—（電腦端還沒送）':'— (not sent by the PC yet)','運行時間':'Uptime','畫面':'Screen','記憶體':'Memory','韌體':'Firmware','未連線':'Not connected','還沒連過':'Never connected','沒有連上':'Not connected',
 '連不上顯示器':'Can\'t reach the display','看螢幕！':'Look at the screen!',
 // 字型
@@ -397,7 +399,7 @@ const EN={
 '吉祥物':'Mascot','吉祥物位置和大小':'Mascot position & size','大小':'Size','左右位置':'Horizontal position','上下位置（正數往下）':'Vertical position (positive = down)',
 '往下太多會壓到下面的文字，往上會被橘色標題列切掉；縮小一點就有更多空間可以移。':'Too far down covers the text below; too far up gets cut by the orange title bar. Shrink it a bit for more room.',
 '花樣什麼時候換':'When to switch variants','按按鈕換頁時':'On button page change','隨機換花樣的機率':'Random variant chance',
-'GIF':'GIF','吉祥物動作（換成自己的 GIF）':'Mascot animations (use your own GIFs)','📺 打開即時畫面':'📺 Open live view','點欄位選圖，或直接把 GIF 拖進去：螢幕會先':'Tap a slot to pick an image, or drop a GIF on it: the screen ','試播':'previews it first',
+'GIF':'GIF','吉祥物動作（換成自己的 GIF）':'Mascot animations (use your own GIFs)','打開即時畫面':'Open live view','點欄位選圖，或直接把 GIF 拖進去：螢幕會先':'Tap a slot to pick an image, or drop a GIF on it: the screen ','試播':'previews it first',
 '，用 ◀ ▶ ▲ ▼ 調位置、－ ＋ 調大小，滿意按「儲存」才換上，按「取消」就回到原本的。轉檔在這個網頁裡做好再傳給顯示器，背景會自動去掉，頭上的特效（例如 zzz）會留著。每個動作最多 3 段：':'. Use ◀ ▶ ▲ ▼ to move it and － ＋ to resize; press "Save" to keep it or "Cancel" to go back. Conversion happens in this page before upload; the background is removed automatically and effects above the head (like zzz) are kept. Each action has up to 3 clips: the ',
 '主動作':'Main','平常播，':' clip plays normally, ','花樣 2、3':'variants 2 and 3','偶爾出現。整個動作都空著就用小橘狐。':' show up now and then. If an action is empty, the little fox is used.',
 'PNG / JPG 這種靜態圖：一張圖由左到右切成幾格':'Still images (PNG / JPG): split left-to-right into how many frames',
@@ -409,11 +411,11 @@ const EN={
 // 亮度、畫質、行為
 '亮度':'Brightness','平常亮度':'Normal brightness','吉祥物睡著時':'While the mascot sleeps','睡著時設 0 就是關掉背光。':'0 while sleeping turns the backlight off.',
 '畫質':'Picture','飽和度':'Saturation','對比':'Contrast','面板 Gamma 曲線':'Panel gamma curve','背景':'Background','純黑':'Pure black','深灰':'Dark gray',
-'行為':'Behavior','總覽':'Overview','App 更新':'App update','檢查新版':'Check for updates','⬇️ 更新 App':'⬇️ Update App','查詢中…':'Checking…','檢查新的 exe…':'Checking the new exe…','換好了，重新開啟中…':'Done, restarting…','從 GitHub 下載新的 ClaudeMeter.exe（新版韌體也包在裡面），自己換掉再重開，設定和記錄都會留著。App 開著時每 12 小時會自己查一次。更新完再到下面「更新韌體」按一下，顯示器就是同一版。':'Downloads the new ClaudeMeter.exe from GitHub (the new firmware is bundled in it), swaps itself and restarts; settings and logs are kept. While running, the App checks every 12 hours. Afterwards press "Update firmware" below so the display matches.','要下載新版 App 並重新開啟嗎？大約 30～60 MB。':'Download the new App and restart? About 30–60 MB.','螢幕外觀':'Display','連線與更新':'Connection','畫面樣式':'Screen style','亮度和畫質':'Brightness & picture','情緒和睡覺':'Mood & sleep','用量到多少會緊張':'Get worried at usage','哪幾頁會緊張':'Pages that show worry','閒置多久休眠（吉祥物睡覺＋螢幕變暗）':'Sleep after idle (mascot sleeps + screen dims)','暗屏時按一下按鈕，亮多久':'Wake time after a button press while dim',
+'行為':'Behavior','總覽':'Overview','App 更新':'App update','檢查新版':'Check for updates','更新 App':'Update App','查詢中…':'Checking…','檢查新的 exe…':'Checking the new exe…','換好了，重新開啟中…':'Done, restarting…','從 GitHub 下載新的 ClaudeMeter.exe（新版韌體也包在裡面），自己換掉再重開，設定和記錄都會留著。App 開著時每 12 小時會自己查一次。更新完再到下面「更新韌體」按一下，顯示器就是同一版。':'Downloads the new ClaudeMeter.exe from GitHub (the new firmware is bundled in it), swaps itself and restarts; settings and logs are kept. While running, the App checks every 12 hours. Afterwards press "Update firmware" below so the display matches.','要下載新版 App 並重新開啟嗎？大約 30～60 MB。':'Download the new App and restart? About 30–60 MB.','螢幕外觀':'Display','連線與更新':'Connection','畫面樣式':'Screen style','亮度和畫質':'Brightness & picture','情緒和睡覺':'Mood & sleep','用量到多少會緊張':'Get worried at usage','哪幾頁會緊張':'Pages that show worry','閒置多久休眠（吉祥物睡覺＋螢幕變暗）':'Sleep after idle (mascot sleeps + screen dims)','暗屏時按一下按鈕，亮多久':'Wake time after a button press while dim',
 '螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。':'While the screen is dim (mascot asleep or PC off), a press only wakes it up without changing pages; press again while it\'s lit to change pages.',
 '用量衝到 100% 時跳 GAME OVER':'Show GAME OVER when usage hits 100%','現在試一次':'Try it now','畫面方向':'Orientation','正常':'Normal','上下顛倒':'Upside down',
 // WiFi
-'在宿舍：把筆電的「行動熱點」打開，頻段選':'In a dorm: turn on your laptop\'s Mobile Hotspot, set the band to','（ESP32 只能連 2.4 GHz），再從下面選它。':' (ESP32 only supports 2.4 GHz), then pick it below.','掃描附近的 WiFi':'Scan for WiFi','WiFi 名稱':'WiFi name','WiFi 密碼':'WiFi password','儲存並連線':'Save & connect',
+'只能連':'Only ','的 WiFi。沒有的話，可以開筆電的「行動熱點」並選 2.4 GHz。':' WiFi works. If you don\'t have one, turn on your laptop\'s Mobile Hotspot and pick 2.4 GHz.','掃描附近的 WiFi':'Scan for WiFi','WiFi 名稱':'WiFi name','WiFi 密碼':'WiFi password','儲存並連線':'Save & connect',
 '掃描中…（約 3 秒）':'Scanning… (about 3 s)','強':'Strong','中':'Medium','弱':'Weak','沒找到，確認熱點有開、是 2.4 GHz':'Nothing found. Make sure the hotspot is on and 2.4 GHz.','掃描失敗，再試一次':'Scan failed, try again','先選或輸入 WiFi 名稱':'Pick or type a WiFi name first',
 '已送出；如果這頁斷線，代表顯示器已經切到新的 WiFi 了。':'Sent. If this page disconnects, the display has switched to the new WiFi.','重新開機中…':'Rebooting…',
 // OTA
@@ -435,23 +437,23 @@ const EN={
 '第 6 頁：電腦效能（CPU / RAM / GPU）':'Page 6: PC stats (CPU / RAM / GPU)','電腦效能':'PC stats','關閉':'Off',
 '關掉就不送，顯示器按鈕會跳過這一頁。CPU 溫度想要更準：開著':'When off nothing is sent and the button skips this page. For a more accurate CPU temperature, run',
 '，在選單打開 Options → Remote Web Server，App 會自動改用它的數字。':', turn on Options → Remote Web Server in its menu, and the App switches to its readings automatically.',
-'排行榜（跟室友的顯示器連動）':'Leaderboard (linked with your roommates\' displays)','參加排行榜':'Join the leaderboard',
+'參加排行榜':'Join the leaderboard',
 '暱稱（顯示器螢幕只顯示英文、數字）':'Nickname (the display only shows letters and digits)','例如 Willy':'e.g. Willy',
-'群組密語（選填：密語一樣的人才看得到彼此）':'Group passphrase (optional: only people with the same one see each other)','例如 302寢':'e.g. Room302',
+'群組密語（選填：密語一樣的人才看得到彼此）':'Group passphrase (optional: only people with the same one see each other)','例如 team-a':'e.g. team-a',
 '跨網路（朋友不在同一個 WiFi 也能比）':'Across networks (compete with friends on other WiFi)','排名依據':'Rank by','5 小時用量':'5-hour usage','每週用量':'Weekly usage','今天的 token':'Tokens today',
-'找不到室友？手動填他們電腦的 IP（逗號分開）':'Can\'t find your roommates? Enter their PCs\' IPs (comma-separated)',
-'打開後，這台電腦每 5 秒在':'When on, every 5 s this PC broadcasts on the ','同一個網路':'same network',
-'（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。':' (same WiFi, router or phone hotspot): nickname, 5-hour %, weekly %, tokens today, and whether you\'re active. ',
-'不會':'Never','送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；':' sent: project names, conversations or login data. Everyone has to turn it on in their own App to see each other. ',
+'其他電腦的 IP（自動找不到時填，逗號分開）':'Other PCs\' IPs (if not found automatically, comma-separated)',
+'同一個網路':'same network',
+
+'不會':'Never',
 '跨網路':'Across networks',
-'改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。':' exchanges every 15 s through a free public relay (broker.emqx.io). It needs a group passphrase: data is encrypted with it so the relay only sees gibberish, and friends with the same passphrase share one board. The display gets an extra "Leaderboard" page you reach with the button.',
-'第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。':'The first time, Windows may ask about the firewall: click "Allow" (private networks). School and dorm WiFi often blocks devices from seeing each other: if the broadcast finds nobody, enter your roommates\' IPs; if that still fails, everyone joins the same phone hotspot.',
-'還沒打開：在下面選「開」，室友也打開後就會出現在這裡':'Not on yet: choose "On" below. Roommates show up here once they turn it on too.',
+
+
+'還沒加入：按「排行榜設定」打開':'Not joined yet: open "Leaderboard settings"','同一個網路的電腦會自動出現。朋友在別的網路：雙方打開「跨網路」並填一樣的群組密語。只送出暱稱、用量和 token 數。Windows 跳出防火牆視窗時請按「允許」。':'PCs on the same network show up automatically. For friends on other networks, both turn on "Across networks" and use the same group passphrase. Only nickname, usage and token counts are sent. If Windows shows a firewall prompt, click "Allow".','要改暱稱或關掉：到電腦的 ClaudeMeter App 設定。':'To change your nickname or turn it off, use the ClaudeMeter App on your PC.',
 '電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）':'The PC hasn\'t turned on the leaderboard (turn it on under "Leaderboard" in the ClaudeMeter App)',
 '你':'you','正在用':'Active','週':'wk','正在找同一個網路裡的其他顯示器…':'Looking for other displays on this network…',
 '排行榜設定已儲存':'Leaderboard settings saved','存不起來':'Couldn\'t save','先取個暱稱':'Pick a nickname first',
 '跨網路要先填群組密語（朋友填一樣的）':'Across networks needs a group passphrase first (friends use the same one)','跨網路要先設定群組密語（朋友填一樣的）':'Across networks needs a group passphrase (friends use the same one)',
-'第 1 頁錶盤主題':'Page 1 dial theme','📊 經典':'📊 Classic','⏲️ 指針':'⏲️ Needle','⭕ 圓環':'⭕ Rings','👾 像素風':'👾 Pixel','📻 復古 VU':'📻 Retro VU','🔢 極簡大字':'🔢 Minimal',
+'第 1 頁錶盤主題':'Page 1 dial theme','經典':'Classic','指針':'Needle','圓環':'Rings','復古 VU':'Retro VU','極簡大字':'Minimal','密碼':'locked','經典':'Classic','指針':'Needle','圓環':'Rings','像素風':'Pixel','復古 VU':'Retro VU','極簡大字':'Minimal',
 '點下去螢幕會跳到第 1 頁，指針從 0 掃上來。指針和 VU 表有彈簧阻尼，用量變化時會甩一下再停住；圓環外圈是 5 小時、內圈是每週；像素風的 HP 血條是「還剩多少」。':'Picking one jumps the screen to page 1 and sweeps the needle up from 0. The needle and VU meter are spring-damped, so they overshoot a little when usage changes; the outer ring is 5-hour and the inner ring weekly; in Pixel the HP bar is how much is left.',
 'WiFi 訊號':'WiFi signal','未連線':'Not connected','USB 模式（WiFi 關閉）':'USB mode (WiFi off)','自動重新連線中':'Reconnecting automatically',
 '密碼可能錯了':'password may be wrong','找不到這個 WiFi':'WiFi not found','訊號斷掉':'signal lost','路由器把顯示器踢掉':'kicked off by the router','路由器拒絕連線':'router refused the connection',
@@ -475,8 +477,8 @@ const RX=[
 [/^用 OTA 更新（(WiFi|USB 線)，不用進燒錄模式）…$/,(m,h)=>'Updating over OTA ('+(h==='WiFi'?'WiFi':'USB cable')+', no boot mode needed)…'],[/^下載 (\S+) (.+)$/,'Downloading $1 $2'],[/^編譯 (\S+) 中…（第一次大約 2～4 分鐘，之後會快很多）$/,'Building $1… (about 2–4 min the first time, much faster after that)'],
 [/^完成：(.+)$/,'Done: $1'],[/^顯示器已更新到 (\S+)，正在重新開機（約 10 秒）$/,'Display updated to $1, rebooting (about 10 s)'],[/^連接 (\S+)…（沒反應的話按住板子上的 BOOT 鍵）$/,'Connecting to $1… (if nothing happens, hold the BOOT button on the board)'],[/^連接 (\S+)…$/,'Connecting to $1…'],
 [/^寫入中 (\d+)%（(.+)）$/,(m,p,w)=>'Writing '+p+'% ('+({'分割表':'partition table','程式':'app'}[w]||w)+')'],[/^GitHub 找不到 (\S+) 的韌體（(.+)）$/,'No firmware for $1 on GitHub ($2)'],[/^連不上 GitHub（(.+)）$/,'Can\'t reach GitHub ($1)'],
-[/^今天 (\S+)$/,'today $1'],[/^共 (\d+) 台（只列出前幾名和你）。要改暱稱或關掉：在電腦的 ClaudeMeter App 裡設定。$/,'$1 displays (showing the top few and you). To change your nickname or turn it off, use the ClaudeMeter App on your PC.'],
-[/^(?:共 (\d+) 台，)?顯示器螢幕上你的名字是$/,(m,n)=>(n?n+' displays. ':'')+'Your name on the display is'],[/^這台電腦的 IP：(.+)$/,(m,ips)=>'This PC\'s IP: '+ips.replace(/、/g,', ')],
+[/^今天 (\S+)$/,'today $1'],
+[/^這台電腦的 IP：(.+)$/,(m,ips)=>'This PC\'s IP: '+ips.replace(/、/g,', ')],
 [/^已連上 (.+)$/,'Connected via $1'],[/^連不上中繼站（(.+)）$/,'Can\'t reach the relay ($1)'],[/^UDP (\d+) 開不起來：(.*)$/,'Can\'t open UDP $1: $2'],[/^斷線（代碼 (\d+)）$/,'disconnected (code $1)'],
 [/^已連 (.+)$/,(m,d)=>'connected '+tr(d)],[/^開機後斷線 (\d+) 次(?:（最後：(.+)）)?$/,(m,n,w)=>n+' drops since boot'+(w?' (last: '+tr(w)+')':'')],[/^目前數字是 (\d+) 分鐘前的$/,'numbers are $1 min old'],
 ];
@@ -884,12 +886,12 @@ function render(s){
   const pgm=s.pgm!=null?s.pgm:(s.np>4?31:15);              // 哪幾頁有出現（舊韌體沒有 pgm）
   $('#pg5').style.display=pgm>>4&1?'':'none';$('#pg6').style.display=pgm>>5&1?'':'none';
   $('#vchBox').style.display=s.vsw?'none':'';
-  $('#otaWarn').style.display=s.ota?'none':'';
+  $('#otaWarn').style.display=s.ota?'none':'';$('#mdfps').textContent=s.fps?T('顯示器')+' '+s.fps+' fps':'';
   const pc=s.pc?'已連線':(s.age?'離線（'+s.age+' 秒前）':'還沒連過');
-  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）':(s.ap?'設定熱點 '+esc(s.apName):'未連線'),'WiFi 訊號',sig(s),'電腦',pc,
-    '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—','正在吃',s.proj?esc(s.proj):'沒有',
+  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）<br><small>'+sig(s)+'</small>':(s.ap?'設定熱點 '+esc(s.apName):sig(s)),'電腦',pc,
+    '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—',
     '累計 token',s.lt?big(s.lt):'—（電腦端還沒送）','GAME OVER',(s.goc||0)+' 次',
-    '運行時間',dur(s.up||0),'畫面',s.fps+' fps','記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
+    '運行時間',dur(s.up||0),'記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
 }
 $$('input[type=range]').forEach(r=>r.addEventListener('input',()=>{const k=r.dataset.k;$('#v_'+k).textContent=(k==='oy'&&r.value>0?'+':'')+r.value+T(unit[k]);set(k,r.value)}));
 $$('[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)set(g.dataset.seg,b.dataset.v)}));
@@ -905,7 +907,7 @@ const leftW=t=>{const d=Math.floor(t/86400),h=Math.floor(t/3600)%24,m=Math.floor
 function gauge(id,v,left,fmt){
   const g=$(id),ok=!!st.ok&&typeof v==='number',p=ok?Math.max(0,Math.min(100,v)):0;
   g.className='gauge lv'+(!ok?'x':p>=100?2:p>=(st.wpct||80)?1:0);
-  g.querySelector('.ar').style.strokeDashoffset=(301.6*(1-p/100)).toFixed(1);
+  g.querySelector('.bar i').style.width=Math.min(100,p)+'%';
   g.querySelector('b').innerHTML=ok?Math.round(v)+'<small>%</small>':'--';
   g.querySelector('.gr').textContent=!ok?(EN_()?'no usage data yet':'還沒拿到用量'):left>0?fmt(left):'—';
 }
@@ -1079,11 +1081,12 @@ async function mirrorLoop(){
 }
 function openMirror(){if(mirrorOn)return;mirrorOn=true;$('#mirror').style.display='';$('#mfps').textContent='';mirrorLoop()}
 $('#mclose').addEventListener('click',()=>{mirrorOn=false;$('#mirror').style.display='none'});
+window.cmMir={open:openMirror,stop:()=>{mirrorOn=false},on:()=>mirrorOn};
 $$('.mirrorBtn').forEach(b=>b.addEventListener('click',()=>mirrorOn?($('#mclose').click()):openMirror()));
 
 // ---------- WiFi ----------
 $('#scan').addEventListener('click',async()=>{$('#nets').innerHTML='<p class="note">掃描中…（約 3 秒）</p>';
-  try{const l=await api('/api/scan');$('#nets').innerHTML=l.map(n=>'<div class="net" data-s="'+esc(n.ssid)+'"><span>'+esc(n.ssid)+(n.lock?' 🔒':'')+'</span><span class="note">'+(n.rssi>-60?'強':n.rssi>-75?'中':'弱')+'</span></div>').join('')||'<p class="note">沒找到，確認熱點有開、是 2.4 GHz</p>';
+  try{const l=await api('/api/scan');$('#nets').innerHTML=l.map(n=>'<div class="net" data-s="'+esc(n.ssid)+'"><span>'+esc(n.ssid)+(n.lock?' <small class="note">密碼</small>':'')+'</span><span class="note">'+(n.rssi>-60?'強':n.rssi>-75?'中':'弱')+'</span></div>').join('')||'<p class="note">沒找到，確認熱點有開、是 2.4 GHz</p>';
   $$('.net').forEach(d=>d.addEventListener('click',()=>{$('#ssid').value=d.dataset.s;$('#pass').focus()}))}catch(e){$('#nets').innerHTML='<p class="note">掃描失敗，再試一次</p>'}});
 $('#savewifi').addEventListener('click',async()=>{const ssid=$('#ssid').value.trim();if(!ssid){toast('先選或輸入 WiFi 名稱');return}
   const b=new URLSearchParams({ssid,pass:$('#pass').value});
@@ -1116,35 +1119,43 @@ async function poll(){if(!busy){try{const r=await fetch('/api/state');const j=aw
 poll();
 
 // ---------- 排行榜：App 裡從電腦端拿（完整名單、可以改設定），顯示器網頁從顯示器拿 ----------
-const LBK=['u5','uw','td'],MEDAL=['🥇','🥈','🥉'];
+const LBK=['u5','uw','td'];
 let lbCfg=null,lbDirty=false;
-const lbCol=p=>p<60?'#3ddc84':p<85?'#ffb020':'#ff4d4d';
+const lbCol=p=>p<60?'var(--ink2)':p<85?'var(--warn)':'var(--bad)';
 function lbBar(lbl,v){return '<span>'+lbl+'</span><i><b style="width:'+(v==null||v<0?0:v)+'%;background:'+lbCol(v||0)+'"></b></i><span>'+(v==null||v<0?'--':Math.round(v)+'%')+'</span>'}
 function lbRender(rows,sortKey,on,n){
   const box=$('#lbList');
-  if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒打開：在下面選「開」，室友也打開後就會出現在這裡':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
-  box.innerHTML=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
-    return '<div class="lbr'+(r.me?' me':'')+'"><div class="rk">'+(MEDAL[r.rank-1]&&n>1?MEDAL[r.rank-1]:r.rank)+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?' <span title="跨網路">🌐</span>':'')+'</div><div class="v">'+v+'</div>'+
-    '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div></div>'}).join('')+
+  if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒加入：按「排行榜設定」打開':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
+  const h=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
+    const k=lbKey(r),pc=x=>x==null||x<0?'--':Math.round(x)+'%';
+    const det='<div class="lbd"><div><div class="lbg">'+[['5 小時',pc(r.u5)],['每週',pc(r.uw)],['今天',big(r.td||0)],['總使用量',r.lt?big(r.lt):'--']].map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div><div class="ach"><span>成就</span>即將推出</div></div></div>';
+    return '<div class="lbr'+(r.me?' me':'')+(k===lbOpenK?' open':'')+'" data-k="'+esc(k)+'" role="button" tabindex="0" aria-expanded="'+(k===lbOpenK)+'"><div class="rk">'+r.rank+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?'<small>跨網路</small>':'')+'</div><div class="v">'+v+'<svg class="i lch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></svg></div>'+
+    '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div>'+det+'</div>'}).join('')+
     (n<2?'<div class="lbe">正在找同一個網路裡的其他顯示器…</div>':'');
+  if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h}
 }
+// 點一列就在下面展開詳細（抽屜），再點一次收起來
+let lbOpenK='';const lbKey=r=>String(r.name||r.screen||r.rank);
+function lbTog(x){if(!x)return;const k=x.dataset.k,o=!x.classList.contains('open');$$('#lbList .lbr.open').forEach(e=>{e.classList.remove('open');e.setAttribute('aria-expanded','false')});if(o){x.classList.add('open');x.setAttribute('aria-expanded','true')}lbOpenK=o?k:''}
+$('#lbList').addEventListener('click',e=>lbTog(e.target.closest('.lbr')));
+$('#lbList').addEventListener('keydown',e=>{const x=e.target.closest('.lbr');if(x&&(e.key==='Enter'||e.key===' ')){e.preventDefault();lbTog(x)}});
 async function lbTick(){
   try{
     if(APP){
       const j=await api('/app/lb');lbCfg=j;
-      lbRender(j.rows.map(r=>({rank:r.rank,name:r.name||r.screen,screen:r.screen,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat,via:r.via})),j.sort,j.on,j.rows.length);
+      lbRender(j.rows.map(r=>({rank:r.rank,name:r.name||r.screen,screen:r.screen,u5:r.u5,uw:r.uw,td:r.td,lt:r.lt,me:r.me,eat:r.eat,via:r.via})),j.sort,j.on,j.rows.length);
       $$('#lbNet button').forEach(b=>b.classList.toggle('on',b.dataset.v===(j.net?'1':'0')));
       $('#lbNetSt').textContent=j.on&&j.net?j.net_state:'';
       if(!lbDirty){$('#lbName').value=j.name;$('#lbGroup').value=j.group;$('#lbPeers').value=j.peers}
       $$('#lbOn button').forEach(b=>b.classList.toggle('on',b.dataset.v===(j.on?'1':'0')));
       $$('#lbSort button').forEach(b=>b.classList.toggle('on',b.dataset.v===j.sort));
       const me=j.rows.find(r=>r.me);
-      $('#lbNote').innerHTML=j.err?'<span class="warn">'+esc(j.err)+'</span>':(j.on?(j.rows.length>1?'共 '+j.rows.length+' 台，':'')+'顯示器螢幕上你的名字是 <b>'+esc(me?me.screen:'')+'</b>':'');
+      $('#lbNote').innerHTML=j.err?'<span class="warn">'+esc(j.err)+'</span>':'';
       $('#lbMyIp').textContent=j.ips&&j.ips.length?'　這台電腦的 IP：'+j.ips.join('、'):'';
     }else{
       const j=await api('/api/lb');
       lbRender(j.rows.map(r=>({rank:r.r,name:r.name,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat})),LBK[j.s]||'u5',j.on,j.n);
-      $('#lbNote').textContent=j.on?'共 '+j.n+' 台（只列出前幾名和你）。要改暱稱或關掉：在電腦的 ClaudeMeter App 裡設定。':'';
+      $('#lbNote').textContent=j.on?'要改暱稱或關掉：到電腦的 ClaudeMeter App 設定。':'';
     }
   }catch(e){}
   setTimeout(lbTick,APP?2500:5000);
@@ -1184,9 +1195,10 @@ async function appTick(){
   setTimeout(appTick,1000);
 }
 (async()=>{try{const r=await fetch('/app/status');if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))return;const j=await r.json();if(!j.app)return;
-  APP=true;$('#appCard').style.display='';$('#lbSet').style.display='';document.title='Claude 用量顯示器';
+  APP=true;$('#appCard').style.display='';$('#lbSetBtn').style.display='';$('#lbSet').dataset.ok=1;document.title='Claude 用量顯示器';
   $('header .tt').firstChild.textContent='Claude 用量顯示器';
   const act=a=>fetch('/app/do?a='+a,{method:'POST'});
+  $('#lbSetBtn').addEventListener('click',()=>{const o=$('#lbSet').style.display==='none';$('#lbSet').style.display=o?'':'none';$('#lbSetBtn').textContent=T(o?'收起設定':'排行榜設定')});
   $('#appPoll').addEventListener('click',()=>{act('poll');toast('馬上更新用量')});
   $('#appLogin').addEventListener('click',()=>act('login'));
   $('#appFolder').addEventListener('click',()=>act('folder'));
@@ -1297,11 +1309,10 @@ async function appTick(){
 }
 </script>
 <script>
-// ===== 外觀動畫（只管好看，不碰設定邏輯）：快速跳轉列、卡片淡入、滑桿填色、按鈕波紋、連線燈 =====
+// ===== 外觀（不碰設定邏輯）：分組側欄、滑桿填色、連線燈 =====
 {
 const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.body.classList.add('fx');
 // 連線燈：看 /api/state 有沒有回來
 const live=q('#live'),lt=live.querySelector('span'),f0=window.fetch;
 window.fetch=function(u,o){const p=f0.apply(this,arguments);
@@ -1311,32 +1322,30 @@ f0('/api/state').then(r=>{if(live.className!=='ok'&&live.className!=='bad'){live
 // 滑桿：左邊填色跟著值走
 const fill=r=>r.style.setProperty('--p',((r.value-r.min)/(r.max-r.min)*100)+'%');
 document.addEventListener('input',e=>{if(e.target.type==='range')fill(e.target)});
-// 數值變了跳一下
-const mo=new MutationObserver(ms=>{for(const m of ms){const b=m.target.nodeType===3?m.target.parentNode:m.target;if(!b||!b.classList||b.dataset.old===b.textContent)continue;const first=b.dataset.old===undefined;b.dataset.old=b.textContent;if(first||calm)continue;b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');clearTimeout(b.bt);b.bt=setTimeout(()=>b.classList.remove('bump'),220)}});
-qa('.row b').forEach(b=>mo.observe(b,{childList:true,characterData:true,subtree:true}));
-// 按鈕波紋
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('.seg button,.btn,.tbar button');if(!b||b.disabled||calm)return;const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height),s=document.createElement('span');s.className='rip';s.style.cssText='width:'+d+'px;height:'+d+'px;left:'+(e.clientX-r.left-d/2)+'px;top:'+(e.clientY-r.top-d/2)+'px';b.appendChild(s);setTimeout(()=>s.remove(),650)});
-// 卡片捲到才淡入
 const cards=qa('main .card');
-if('IntersectionObserver' in window&&!calm){
-  var io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const c=en.target;setTimeout(()=>c.classList.remove('rv'),c.dataset.d||0);io.unobserve(c)}}),{threshold:.06});
-  cards.forEach(c=>{c.classList.add('rv');io.observe(c)})}
 // 分組：電腦上是左邊側欄（展開目前這組的卡片清單），手機上是上方一排
+const IC=['<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>','<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>','<path d="M5 4.5l3.8 3.8h6.4L19 4.5v8.5a7 7 0 0 1-14 0z"/><path d="M10 13h.01M14 13h.01"/>','<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/>','<path d="M2.5 9.5a14 14 0 0 1 19 0M5.5 13a9.5 9.5 0 0 1 13 0M8.8 16.4a5 5 0 0 1 6.4 0"/><path d="M12 19.6h.01"/>'];
 const nav=q('#jump'),panes=qa('.pane'),subs=[];
+nav.innerHTML='<div class="brand">'+q('header .logo').outerHTML+'<span>Claude Meter</span></div><i id="tabInd"></i>';
 const grps=panes.map((p,i)=>{const g=document.createElement('div');g.className='grp';
-  g.innerHTML='<a class="tab" href="#'+p.id+'"><i>'+p.dataset.i+'</i><span>'+p.dataset.t+'</span></a><div class="subs"></div>';
-  [...p.querySelectorAll('.card')].forEach((c,k)=>{c.id=c.id||p.id+'c'+k;const a=document.createElement('a');a.href='#'+c.id;a.textContent=c.querySelector('h2').dataset.n;a.dataset.c=c.id;g.lastChild.appendChild(a);subs.push([a,c,i])});
+  g.innerHTML='<a class="tab" href="#'+p.id+'"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+IC[i]+'</svg><span>'+p.dataset.t+'</span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></svg></a><div class="subs"><div></div></div>';
+  [...p.querySelectorAll('.card')].forEach((c,k)=>{c.id=c.id||p.id+'c'+k;const a=document.createElement('a');a.href='#'+c.id;a.textContent=c.querySelector('h2').dataset.n;a.dataset.c=c.id;g.lastChild.firstChild.appendChild(a);subs.push([a,c,i])});
   nav.appendChild(g);return g});
 let cur=-1;
-function show(i,keep){if(i===cur)return;cur=i;panes.forEach((p,k)=>p.classList.toggle('on',k===i));grps.forEach((g,k)=>g.classList.toggle('on',k===i));
-  [...panes[i].querySelectorAll('.card.rv')].forEach((c,k)=>c.dataset.d=50*k);
+const ind=q('#tabInd');function slide(){const g=grps[cur];if(g&&g.offsetWidth){ind.style.width=g.offsetWidth+'px';ind.style.transform='translateX('+g.offsetLeft+'px)'}}
+addEventListener('resize',slide);
+// 電腦：滑鼠移到左邊那條就滑出；稍微停一下才開、離開稍微等一下才收，滑過去不會一直閃
+let ot=0;const open=v=>{clearTimeout(ot);ot=setTimeout(()=>{nav.classList.toggle('open',v);if(!v)nav.classList.remove('picked')},v?0:120)};
+addEventListener('mousemove',e=>{if(e.clientX<=8&&!nav.classList.contains('open'))open(true)},{passive:true});nav.addEventListener('mouseleave',()=>open(false));
+nav.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))open(true)});nav.addEventListener('focusout',()=>open(false));
+function show(i,keep){if(i===cur)return;cur=i;panes.forEach((p,k)=>p.classList.toggle('on',k===i));grps.forEach((g,k)=>g.classList.toggle('on',k===i));slide();
   try{localStorage.cmTab=i}catch(e){}if(!keep)scrollTo({top:0});tick()}
-nav.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const i=grps.indexOf(a.closest('.grp'));
-  if(a.dataset.c){show(i,1);q('#'+a.dataset.c).scrollIntoView({behavior:calm?'auto':'smooth'})}else if(i===cur)scrollTo({top:0,behavior:calm?'auto':'smooth'});else show(i)});
+nav.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();if(!a.dataset.c)nav.classList.add('picked');const i=grps.indexOf(a.closest('.grp'));
+  if(a.dataset.c){show(i,1);const c=q('#'+a.dataset.c);if(c.dataset.ok&&c.style.display==='none')c.style.display='';c.scrollIntoView({behavior:calm?'auto':'smooth'})}else if(i===cur)scrollTo({top:0,behavior:calm?'auto':'smooth'});else show(i)});
 function tick(){
   qa('input[type=range]').forEach(fill);
   const y=scrollY+150;let on=null;
-  subs.forEach(([a,c,i])=>{const vis=c.style.display!=='none';a.style.display=vis?'':'none';if(i===cur&&vis&&c.offsetTop<=y)on=a});
+  subs.forEach(([a,c,i])=>{const vis=c.style.display!=='none'||!!c.dataset.ok;a.style.display=vis?'':'none';if(i===cur&&vis&&c.offsetTop<=y)on=a});
   if(!on){const f=subs.find(([a,c,i])=>i===cur&&c.style.display!=='none');on=f&&f[0]}
   subs.forEach(([a])=>a.classList.toggle('on',a===on));
   q('#totop').classList.toggle('show',scrollY>600)}
@@ -1345,6 +1354,25 @@ setInterval(tick,600);
 {let t=0;try{t=+(localStorage.cmTab||0)}catch(e){}const h=location.hash&&q(location.hash);if(h){const p=h.closest('.pane');if(p)t=panes.indexOf(p)}show(t>=0&&t<panes.length?t:0,1)}
 const hh=()=>document.documentElement.style.setProperty('--hh',q('header').offsetHeight+'px');addEventListener('resize',hh);addEventListener('cm-lang',()=>setTimeout(hh));hh();
 q('#totop').addEventListener('click',()=>scrollTo({top:0,behavior:calm?'auto':'smooth'}));
+// 寬螢幕：「狀態」卡搬到右欄一直看得到；窄的時候放回總覽
+const wide=matchMedia('(min-width:1180px)'),sc=q('#statCard'),sHome=sc.parentNode,sNext=sc.nextElementSibling,aside=q('#side');
+function place(){if(wide.matches){if(sc.parentNode!==aside)aside.appendChild(sc)}else if(sc.parentNode!==sHome)sHome.insertBefore(sc,sNext)}
+wide.addEventListener('change',place);place();
+// 右欄比視窗高時：先跟著頁面捲到底部露出來再黏住，不另外出現捲軸
+const stick=()=>{aside.style.top=Math.min(q('header').offsetHeight+8,innerHeight-aside.offsetHeight-8)+'px'};addEventListener('resize',stick);setInterval(stick,1000);stick();
+// 即時畫面：畫面中間跳出來，點外面或按 Esc 關掉
+q('#sideBtn').addEventListener('click',()=>cmMir.on()?q('#mclose').click():cmMir.open());
+// 拖動：按住標題列移動，位置記起來，下次打開在同一個地方
+{const m=q('#mirror'),h=m.querySelector('.mh');let sx=0,sy=0,ox=0,oy=0,id=null;
+  const put=(x,y)=>{const w=m.offsetWidth,ht=m.offsetHeight;x=Math.max(4,Math.min(innerWidth-w-4,x));y=Math.max(4,Math.min(innerHeight-ht-4,y));
+    m.style.left=x+'px';m.style.top=y+'px';m.style.right='auto';m.style.bottom='auto';return[x,y]};
+  h.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=m.getBoundingClientRect();sx=e.clientX;sy=e.clientY;ox=r.left;oy=r.top;id=e.pointerId;h.setPointerCapture(id);m.classList.add('drag')});
+  h.addEventListener('pointermove',e=>{if(e.pointerId===id)put(ox+e.clientX-sx,oy+e.clientY-sy)});
+  const end=e=>{if(e.pointerId!==id)return;id=null;m.classList.remove('drag');try{localStorage.cmMirPos=JSON.stringify([parseFloat(m.style.left),parseFloat(m.style.top)])}catch(e){}};
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  let shown=false;new MutationObserver(()=>{const v=m.style.display!=='none';if(v&&!shown){try{const p=JSON.parse(localStorage.cmMirPos||'null');if(p)requestAnimationFrame(()=>put(p[0],p[1]))}catch(e){}}shown=v}).observe(m,{attributes:true,attributeFilter:['style']});
+  addEventListener('resize',()=>{if(m.style.left&&m.style.left!=='auto')put(parseFloat(m.style.left),parseFloat(m.style.top))})}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&cmMir.on())q('#mclose').click()});
 }
 </script></body></html>
 )rawliteral";
