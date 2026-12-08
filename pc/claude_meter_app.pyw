@@ -624,7 +624,11 @@ class App:
             mode = "使用中" if iv and iv < self.cfg["usage_every"] else "閒置"
             nxt = (f"{left // 60} 分 {left % 60} 秒後" if left >= 60 else f"{left} 秒後") + f"（{mode}，每 {iv} 秒）"
             if S.get("blocked"):
-                nxt += "　被限流，等一下"
+                nxt += "　被限流（可以按「立即更新用量」試一次）"
+        u = S.get("usage") or {}
+        age = int(now - u["at"]) if u.get("at") else 0
+        if age >= 120:                                  # 數字不是剛拿到的：講清楚是多久以前的
+            nxt += f"　目前數字是 {age // 60} 分鐘前的"
         return {"app": 1, "ver": VERSION, "link": link, "usage": S.get("usage"), "projects": S.get("projects") or [],
                 "ce": S.get("ce") or 0, "lt": S.get("lt"), "lt_ready": S.get("lt_ready"), "login": login, "next": nxt,
                 "cfg": {"usage_fast": self.cfg["usage_fast"], "autostart": bool(self.cfg.get("autostart"))}, "url": self.url}
