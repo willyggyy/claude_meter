@@ -223,7 +223,7 @@ class Board:
         c, m = self.cfg, self.me
         return json.dumps({"cm": "lb", "v": PROTO, "id": c["id"], "g": group_tag(c.get("group")),
                            "name": (c.get("name") or "").strip()[:16], "u5": m.get("u5"), "uw": m.get("uw"),
-                           "td": m.get("td", 0), "eat": 1 if m.get("eat") else 0}, ensure_ascii=False).encode("utf-8")
+                           "td": m.get("td", 0), "lt": m.get("lt"), "eat": 1 if m.get("eat") else 0}, ensure_ascii=False).encode("utf-8")
 
     def _send(self):
         if not self.sock:
@@ -266,7 +266,7 @@ class Board:
         name = str(j.get("name") or "").strip()[:16]
         name = "".join(ch for ch in name if ch.isprintable())
         row = {"id": pid, "name": name, "u5": _num(j.get("u5"), 0, 100), "uw": _num(j.get("uw"), 0, 100),
-               "td": int(_num(j.get("td"), 0, 1e12) or 0), "eat": bool(j.get("eat")), "ip": addr[0], "seen": time.time(),
+               "td": int(_num(j.get("td"), 0, 1e12) or 0), "lt": _num(j.get("lt"), 0, 1e15), "eat": bool(j.get("eat")), "ip": addr[0], "seen": time.time(),
                "via": via}
         with self.lock:
             if pid not in self.peers and len(self.peers) >= MAX_PEERS:
@@ -282,9 +282,9 @@ class Board:
         return True
 
     # ---------- 每 2 秒：主程式更新自己的數字 ----------
-    def update(self, usage, today, eating):
+    def update(self, usage, today, eating, lifetime=None):
         self.me = {"u5": round(usage["u5"], 1) if usage else None, "uw": round(usage["uw"], 1) if usage else None,
-                   "td": int(today or 0), "eat": bool(eating)}
+                   "td": int(today or 0), "lt": int(lifetime) if lifetime else None, "eat": bool(eating)}
         if not self.cfg.get("on"):
             return
         self.ensure_started()

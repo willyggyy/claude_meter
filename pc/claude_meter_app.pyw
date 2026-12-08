@@ -48,7 +48,7 @@ APP_CFG = DATA / "app_settings.json"
 LOG_FILE = DATA / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
-VERSION = "v1.23"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+VERSION = "v1.24"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
 
 # ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
 LOG_LINES, LOG_LOCK = [], threading.Lock()
