@@ -97,7 +97,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--card);border:1.5px solid var(--acc)}
 input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 input[type=range]:focus-visible{outline:none}input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--acc-soft)}
-.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg{display:flex;gap:6px;flex-wrap:wrap}#pgRow{flex-wrap:nowrap}#pgRow button{flex:1;min-width:0;padding:0;font-variant-numeric:tabular-nums}
 .seg button,.btn{font:inherit;font-size:14px;font-weight:500;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--rs);padding:0 14px;min-height:38px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s}
 .seg button:hover,.btn:hover{background:var(--bg2)}
 .seg button:active,.btn:active{transform:scale(.97)}
@@ -224,7 +224,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <p class="note" id="homeTip" style="display:none">小技巧：加到主畫面就像一個 App。iPhone：Safari 分享 → 加入主畫面；Android：Chrome 選單 → 加到主畫面。</p></div>
 
 <div class="card" id="statCard"><h2 data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
-<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button><button data-pg="4" id="pg5" style="display:none">第 5 頁（排行榜）</button><button data-pg="5" id="pg6" style="display:none">第 6 頁（電腦效能）</button></div></div>
+<div class="row"><label>顯示器切到</label></div><div class="seg" id="pgRow"><button data-pg="0" title="第 1 頁">1</button><button data-pg="1" title="第 2 頁">2</button><button data-pg="2" title="第 3 頁">3</button><button data-pg="3" title="第 4 頁（系統）">4</button><button data-pg="4" id="pg5" style="display:none" title="第 5 頁（排行榜）">5</button><button data-pg="5" id="pg6" style="display:none" title="第 6 頁（電腦效能）">6</button></div></div>
 
 </section>
 <section class="pane" id="p1" data-t="螢幕外觀">
@@ -383,7 +383,7 @@ const EN={
 '要更新顯示器的韌體嗎？':'Update the display\'s firmware?','方法：USB 線完整燒錄':'Method: full USB flash','方法：能用 OTA 就用 OTA，不行再用 USB 線完整燒錄':'Method: OTA if possible, otherwise a full USB flash','（會全部清除：WiFi、設定、自訂 GIF）':'(Erases everything: WiFi, settings, custom GIFs)','（WiFi、設定、自訂 GIF 會保留）':'(WiFi, settings and custom GIFs are kept)','大約 30 秒～3 分鐘，過程中不要拔線。':'Takes about 30 s to 3 min. Don\'t unplug the cable.',
 '要編譯目前資料夾裡的程式，然後直接更新顯示器嗎？更新時不要拔電。':'Build the code in this folder and update the display now? Don\'t unplug it during the update.','沒辦法開始':'Couldn\'t start','更新完成！':'Update complete!',
 // 狀態
-'狀態':'Status','今天':'Today','總使用量':'Total usage','成就':'Achievements','即將推出':'Coming soon','第':'#','名':'','排行榜設定':'Leaderboard settings','收起設定':'Hide settings','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
+'狀態':'Status','顯示器切到':'Show on display','今天':'Today','總使用量':'Total usage','成就':'Achievements','即將推出':'Coming soon','第':'#','名':'','排行榜設定':'Leaderboard settings','收起設定':'Hide settings','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
 'WiFi':'WiFi','電腦':'PC','正在吃':'Working on','沒有':'Nothing','累計 token':'Total tokens','—（電腦端還沒送）':'— (not sent by the PC yet)','運行時間':'Uptime','畫面':'Screen','記憶體':'Memory','韌體':'Firmware','未連線':'Not connected','還沒連過':'Never connected','沒有連上':'Not connected',
 '連不上顯示器':'Can\'t reach the display','看螢幕！':'Look at the screen!',
 // 字型
@@ -1334,7 +1334,7 @@ const ind=q('#tabInd');function slide(){const g=grps[cur];if(g&&g.offsetWidth){i
 addEventListener('resize',slide);
 // 電腦：滑鼠移到左邊那條就滑出；稍微停一下才開、離開稍微等一下才收，滑過去不會一直閃
 let ot=0;const open=v=>{clearTimeout(ot);ot=setTimeout(()=>{nav.classList.toggle('open',v);if(!v)nav.classList.remove('picked')},v?0:120)};
-nav.addEventListener('mouseenter',()=>open(true));nav.addEventListener('mouseleave',()=>open(false));
+addEventListener('mousemove',e=>{if(e.clientX<=8&&!nav.classList.contains('open'))open(true)},{passive:true});nav.addEventListener('mouseleave',()=>open(false));
 nav.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))open(true)});nav.addEventListener('focusout',()=>open(false));
 function show(i,keep){if(i===cur)return;cur=i;panes.forEach((p,k)=>p.classList.toggle('on',k===i));grps.forEach((g,k)=>g.classList.toggle('on',k===i));slide();
   try{localStorage.cmTab=i}catch(e){}if(!keep)scrollTo({top:0});tick()}
