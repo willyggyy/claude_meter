@@ -84,7 +84,13 @@ def main():
         assert u["state"] == "new" and u["ver"] == "v99.0", u
         r = get(UPD + "?a=go", "POST")
         assert r["ok"] == 1, r
-        wait(lambda: p.poll() is not None, 120, "舊的 App 結束")          # 下載＋自我檢查＋換檔後舊的會關掉
+        try:
+            wait(lambda: p.poll() is not None, 120, "舊的 App 結束")
+        except AssertionError:
+            print("更新狀態：", get(UPD))
+            print("".join(get("http://127.0.0.1:47812/app/log?since=0")["lines"][-25:]))
+            print("資料夾：", sorted(x.name for x in d.iterdir()))
+            raise          # 下載＋自我檢查＋換檔後舊的會關掉
         print("舊的 App 結束，代碼", p.returncode)
         s2 = wait(lambda: get(STATUS), 60, "新的 App 接手")
         log = get("http://127.0.0.1:47812/app/log?since=0")["lines"]
