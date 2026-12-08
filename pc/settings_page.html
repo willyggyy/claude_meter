@@ -43,7 +43,7 @@ nav#jump .subs{display:none}
 main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
 #toast{bottom:calc(88px + env(safe-area-inset-bottom))!important}
 #totop{bottom:calc(84px + env(safe-area-inset-bottom))!important}
-#mirror{bottom:calc(80px + env(safe-area-inset-bottom))!important}}
+}
 /* 電腦：左邊一條窄圖示欄，滑鼠移過去就滑出文字和子項目 */
 @media(min-width:900px){
 body{padding-left:64px}
@@ -69,19 +69,11 @@ main{max-width:none!important;margin:0!important;padding:8px 0 96px!important}
 #totop{left:80px}}
 /* 寬螢幕：右邊一欄固定顯示顯示器的即時畫面 */
 @media(min-width:1180px){
-.wrap{grid-template-columns:minmax(0,680px) 300px}
-aside#side{display:block;position:sticky;top:calc(var(--hh,56px) + 24px);align-self:start;margin-top:24px;padding-left:28px;border-left:1px solid var(--line);min-height:calc(100vh - var(--hh,56px) - 48px)}
-#spg{margin:8px 0 10px;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#spg button{padding:0;min-height:34px;font-size:13px}
-#sopen{width:100%}
-#side h4{font-size:13px;font-weight:500;color:var(--mute);margin:26px 0 4px}
-#sstat div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
-#sstat div:last-child{border-bottom:0}#sstat span{color:var(--mute);white-space:nowrap}#sstat b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-@media(min-width:900px){#sideBtn{display:inline-flex!important}}
-/* 另開的即時畫面小視窗：只留畫面 */
-body.lv{padding:0!important;background:#000;overflow:hidden}body.lv>*{display:none!important}
-body.lv>#mirror{display:flex!important;flex-direction:column;position:fixed;inset:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#000}
-body.lv #mirror .mh{display:none}body.lv #mcv{flex:1;width:100%;height:auto;min-height:0;object-fit:contain;border-radius:0}body.lv #mnote{padding:6px 10px;color:#ccc}
-#sideBtn{display:none;align-items:center;font:inherit;font-size:13px;font-weight:500;color:var(--ink2);background:none;border:1px solid var(--line);border-radius:var(--rs);padding:0 10px;height:30px;cursor:pointer}#sideBtn:hover{background:var(--bg2)}
+.wrap{grid-template-columns:minmax(0,680px) 360px}
+aside#side{display:block;position:sticky;top:calc(var(--hh,56px) + 8px);align-self:start;max-height:calc(100vh - var(--hh,56px) - 16px);overflow:auto;padding-bottom:16px}
+#side .card{animation:paneIn .3s var(--ease)}}
+
+#sideBtn{display:inline-flex;gap:6px;align-items:center;flex:none;font:inherit;font-size:13px;font-weight:500;color:var(--ink2);background:none;border:1px solid var(--line);border-radius:var(--rs);padding:0 10px;height:30px;cursor:pointer}#sideBtn:hover{background:var(--bg2)}#sideBtn svg{width:16px;height:16px}@media(max-width:560px){#sideBtn span{display:none}#sideBtn{padding:0 7px}}
 main{max-width:640px;margin:0 auto;padding:12px 16px 96px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:16px 0}
 h2{font-size:16px;font-weight:600;margin:0 0 12px;letter-spacing:-.01em}
@@ -143,8 +135,10 @@ input[type=text],input[type=password]{width:100%}
 .tbar{display:none;gap:4px;justify-content:center;margin-top:6px}.slot.trial .tbar{display:flex}
 .tbar button{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;background:var(--card);color:var(--ink)}
 .tbar .ok{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
-#mirror{position:fixed;right:16px;bottom:16px;z-index:6;background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:10px;box-shadow:0 12px 32px #0003}
-#mirror canvas{display:block;width:320px;height:256px;image-rendering:pixelated;border-radius:6px;background:#000}
+#mirror{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:12px;box-shadow:0 24px 64px #0007;animation:popIn .22s var(--ease)}
+#mirror canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px;background:#000}
+#mback{display:none;position:fixed;inset:0;z-index:20;background:#0000008c;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s}#mirror:not([style*="none"])~#mback{display:block}
+@keyframes popIn{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}}
 .mh{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}.mh b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-right:7px;vertical-align:2px}
 .mh span{color:var(--mute);flex:1}
 .mh button{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:6px;width:28px;height:26px;cursor:pointer}.mh button:hover{color:var(--ink)}
@@ -195,8 +189,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 .slots{gap:6px}.slot{padding:6px 4px}.slot canvas{width:76px;height:76px}
 .nudge{grid-template-columns:repeat(3,1fr);gap:4px}.slot.has .nudge{display:grid}.nudge button{width:auto;height:32px;font-size:14px}
 .tbar button{padding:7px 10px}
-#mirror{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));padding:8px}
-#mirror canvas{width:100%;height:auto;max-width:320px;margin:0 auto}
+#mirror{padding:8px}
 #qrBox{flex-direction:column;text-align:center}
 #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 #totop{bottom:calc(16px + env(safe-area-inset-bottom))}
@@ -204,7 +197,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 @media(max-width:360px){#live span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style></head><body>
-<header><svg class="logo i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5a8 8 0 1 1 15 0"/><path d="M12 14.5l4-5"/><circle cx="12" cy="14.5" r="1.2"/></svg><div class="tt">用量顯示器設定<small>Claude Meter</small></div><div id="live"><i></i><span>連線中…</span></div><button id="sideBtn" type="button">即時畫面</button><button id="lang" type="button" title="Switch to English" data-noi18n>EN</button></header>
+<header><svg class="logo i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5a8 8 0 1 1 15 0"/><path d="M12 14.5l4-5"/><circle cx="12" cy="14.5" r="1.2"/></svg><div class="tt">用量顯示器設定<small>Claude Meter</small></div><div id="live"><i></i><span>連線中…</span></div><button id="sideBtn" type="button" title="即時畫面"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg><span>即時畫面</span></button><button id="lang" type="button" title="Switch to English" data-noi18n>EN</button></header>
 <div class="wrap"><nav id="jump"></nav>
 <main>
 <section class="pane" id="p0" data-t="總覽">
@@ -218,8 +211,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <div id="qrBox" style="display:none"><canvas id="qr" width="1" height="1"></canvas><div><b id="qrUrl"></b><p class="note" id="qrNote"></p></div></div>
 <p class="note" id="homeTip" style="display:none">小技巧：加到主畫面就像一個 App。iPhone：Safari 分享 → 加入主畫面；Android：Chrome 選單 → 加到主畫面。</p></div>
 
-<div class="card"><h2 data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
-<div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">即時畫面</button></div>
+<div class="card" id="statCard"><h2 data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
 <div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button><button data-pg="4" id="pg5" style="display:none">第 5 頁（排行榜）</button><button data-pg="5" id="pg6" style="display:none">第 6 頁（電腦效能）</button></div></div>
 
 <div class="card" id="lbCard"><h2 data-n="排行榜">排行榜（跟室友的顯示器連動）</h2>
@@ -350,9 +342,9 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <div class="prog" id="otaProg" style="display:none"><i></i></div>
 <p class="note" id="otaMsg"></p></div>
 </section>
-</main><aside id="side"><h4 style="margin-top:0">顯示器現在顯示</h4><div class="seg" id="spg"></div><button class="btn" id="sopen" type="button">開即時畫面視窗</button><h4>用量</h4><div id="sstat"></div></aside></div>
+</main><aside id="side"></aside></div>
 <div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mfps"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
-<div id="toast"></div>
+<div id="mback"></div><div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
 <script>
 // ===== 中文 / English 切換 =====
@@ -381,7 +373,7 @@ const EN={
 '要更新顯示器的韌體嗎？':'Update the display\'s firmware?','方法：USB 線完整燒錄':'Method: full USB flash','方法：能用 OTA 就用 OTA，不行再用 USB 線完整燒錄':'Method: OTA if possible, otherwise a full USB flash','（會全部清除：WiFi、設定、自訂 GIF）':'(Erases everything: WiFi, settings, custom GIFs)','（WiFi、設定、自訂 GIF 會保留）':'(WiFi, settings and custom GIFs are kept)','大約 30 秒～3 分鐘，過程中不要拔線。':'Takes about 30 s to 3 min. Don\'t unplug the cable.',
 '要編譯目前資料夾裡的程式，然後直接更新顯示器嗎？更新時不要拔電。':'Build the code in this folder and update the display now? Don\'t unplug it during the update.','沒辦法開始':'Couldn\'t start','更新完成！':'Update complete!',
 // 狀態
-'狀態':'Status','顯示器現在顯示':'Display is showing','開即時畫面視窗':'Open live view window','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
+'狀態':'Status','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
 'WiFi':'WiFi','電腦':'PC','正在吃':'Working on','沒有':'Nothing','累計 token':'Total tokens','—（電腦端還沒送）':'— (not sent by the PC yet)','運行時間':'Uptime','畫面':'Screen','記憶體':'Memory','韌體':'Firmware','未連線':'Not connected','還沒連過':'Never connected','沒有連上':'Not connected',
 '連不上顯示器':'Can\'t reach the display','看螢幕！':'Look at the screen!',
 // 字型
@@ -1341,24 +1333,13 @@ setInterval(tick,600);
 {let t=0;try{t=+(localStorage.cmTab||0)}catch(e){}const h=location.hash&&q(location.hash);if(h){const p=h.closest('.pane');if(p)t=panes.indexOf(p)}show(t>=0&&t<panes.length?t:0,1)}
 const hh=()=>document.documentElement.style.setProperty('--hh',q('header').offsetHeight+'px');addEventListener('resize',hh);addEventListener('cm-lang',()=>setTimeout(hh));hh();
 q('#totop').addEventListener('click',()=>scrollTo({top:0,behavior:calm?'auto':'smooth'}));
-// 寬螢幕右欄：切頁按鈕＋用量；即時畫面另外開一個小視窗（電腦上），手機還是浮在右下角
-const wide=matchMedia('(min-width:1180px)'),desk=matchMedia('(min-width:900px)');
-const pgs=qa('[data-pg]').filter(b=>!b.closest('#spg')),spg=q('#spg');
-pgs.forEach((b,k)=>{const n=document.createElement('button');n.type='button';n.textContent=k+1;n.title=b.textContent;n.addEventListener('click',()=>b.click());spg.appendChild(n)});
-if(location.hash==='#mirror-only'){document.body.classList.add('lv');document.title='即時畫面';cmMir.open();
-  document.addEventListener('visibilitychange',()=>document.hidden?cmMir.stop():cmMir.open())}
-let pop=null;
-function popLive(){if(pop&&!pop.closed){pop.focus();return true}
-  pop=window.open(location.href.split('#')[0]+'#mirror-only','cmLive','width=480,height=384');return !!pop}
-q('#sideBtn').addEventListener('click',()=>{if(!popLive())cmMir.open()});q('#sopen').addEventListener('click',()=>{if(!popLive())cmMir.open()});
-document.addEventListener('click',e=>{if(desk.matches&&e.target.closest('.mirrorBtn')&&popLive())e.stopImmediatePropagation()},true);
-function side(){if(!wide.matches)return;
-  [...spg.children].forEach((n,k)=>{n.style.display=pgs[k].style.display;n.classList.toggle('on',pgs[k].classList.contains('on'))});
-  const r=[];const gv=id=>{const g=q(id);return g?g.querySelector('.gv b').textContent+'　'+g.querySelector('.gr').textContent:''};
-  r.push(['5 小時',gv('#g5')],['每週',gv('#gw')]);
-  const sp=qa('#stat span');for(let k=0;k+1<sp.length&&r.length<7;k+=2){const t=sp[k].textContent;if(t!=='用量')r.push([t,sp[k+1].textContent])}
-  const h=r.map(([a,b])=>'<div><span>'+a+'</span><b>'+b.replace(/</g,'&lt;')+'</b></div>').join('');
-  const ss=q('#sstat');if(ss.innerHTML!==h)ss.innerHTML=h}
-setInterval(side,1000);side();
+// 寬螢幕：「狀態」卡搬到右欄一直看得到；窄的時候放回總覽
+const wide=matchMedia('(min-width:1180px)'),sc=q('#statCard'),sHome=sc.parentNode,sNext=sc.nextElementSibling,aside=q('#side');
+function place(){if(wide.matches){if(sc.parentNode!==aside)aside.appendChild(sc)}else if(sc.parentNode!==sHome)sHome.insertBefore(sc,sNext)}
+wide.addEventListener('change',place);place();
+// 即時畫面：畫面中間跳出來，點外面或按 Esc 關掉
+q('#sideBtn').addEventListener('click',()=>cmMir.on()?q('#mclose').click():cmMir.open());
+q('#mback').addEventListener('click',()=>q('#mclose').click());
+addEventListener('keydown',e=>{if(e.key==='Escape'&&cmMir.on())q('#mclose').click()});
 }
 </script></body></html>
