@@ -64,7 +64,40 @@
 
 ---
 
+## 筆電關機時也要更新：找一台一直開著的小電腦當「中繼」
 
+顯示器本身不會登入你的 Claude 帳號，用量一定要由「有登入官方 Claude Code 的電腦」去問，再用 USB / WiFi 送過來。
+筆電睡覺時，可以改由一台一直開著的小電腦（樹莓派、舊筆電、家裡的桌機都行）幫忙：
+
+1. 顯示器開機選單選 **WiFi**，連上家裡的 WiFi
+2. 小電腦（Linux / 樹莓派）裝官方 Claude Code 並登入：`curl -fsSL https://claude.ai/install.sh | bash`，然後執行 `claude` → `/login`
+3. 把 `pc/claude_meter.py` 和 `pc/relay_setup.sh` 複製到小電腦同一個資料夾，執行 `bash relay_setup.sh`
+4. 完成：開機自動執行，掛掉會自己重開；看狀態用 `journalctl --user -u claude-meter -f`
+
+Windows 桌機的話，直接在那台開 ClaudeMeter.exe 就好。筆電和小電腦可以同時開，顯示器會收最新的那筆。
+
+**為什麼不讓 ESP32 自己登入？** 技術上做得到（ESP32 跑 HTTPS 和 OAuth 都沒問題），但 Anthropic 的規定是 Claude 帳號的登入憑證只能給官方 App 使用，
+第三方裝置不可以保存或代用（[Claude Code 法律與合規：Authentication and credential use](https://code.claude.com/docs/en/legal-and-compliance)），
+違反的話帳號有被停用的風險；而且 Claude Code 的 refresh token 用一次就換新，顯示器拿去續期會讓電腦上的 Claude Code 被登出。所以改用「官方 Claude Code ＋ 中繼小電腦」這條路。
+
+---
+
+## 排行榜：跟室友的顯示器連動
+
+同一個網路（同一個 WiFi、路由器或手機熱點）裡的 ClaudeMeter 可以互相比用量：
+
+1. 每個人在自己的 App 打開「🏆 排行榜」卡片，取個暱稱，按「開」。
+2. 顯示器多一頁 **LEADERBOARD**（第 5 頁），左上是你的名次，下面最多 5 列：名次、暱稱、長條、數字（綠點 = 正在用）。
+3. 排名依據可以選 5 小時用量、每週用量或今天的 token（App 卡片裡改）。
+
+- 預設關閉。打開後每 5 秒用 UDP 47820 廣播：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用；**不送**專案名稱、對話或登入資料。
+- **群組密語**：填一樣密語的人才看得到彼此（送出去的是雜湊），宿舍網路上的陌生人看不到。
+- 顯示器的字型只有英數字：中文暱稱在 App／網頁照常顯示，螢幕上會變成 `P-編號`。
+- Windows 第一次打開可能跳防火牆視窗：按「允許」（私人網路）。
+- **跨網路**：朋友不在同一個網路（例如你在宿舍、他在家）也能比。在卡片打開「跨網路」，大家填**一樣的群組密語**。每 15 秒經過免費的公開 MQTT 中繼站（預設 `broker.emqx.io`，先試 TLS 8883，被擋就改 WebSocket over TLS 8084）交換；內容用密語加密＋驗證，中繼站只看得到亂碼，頻道名稱也是從密語算出來的雜湊。公開中繼站沒有保證一定在線，想更穩可以在 `leaderboard.json` 的 `"broker"` 換成自己架的 MQTT 伺服器（`pc/lb_internet.py`）。
+- 學校、宿舍 WiFi 常擋裝置互連（AP 隔離）：在「手動填 IP」填室友電腦的 IP（卡片最下面有自己的 IP），還是不行就大家連同一支手機的熱點。
+- 只用 `start_meter.bat` 的人：設定在 `pc\leaderboard.json`（`{"on": true, "name": "Willy", "group": "", "sort": "u5", "peers": []}`）。
+- 做法是電腦端互相交換再送給顯示器（`L ...` 那一行），所以 USB 模式、WiFi 模式的顯示器都能用；舊韌體收到會直接忽略。
 
 ## 開發者
 

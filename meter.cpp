@@ -726,7 +726,10 @@ void header(const char *title) {
     spr.drawString(b, 5, 4, 1);
   } else spr.drawString(title, 5, 4, 1);
   // 右上角：頁數點點（頁數變多會自動往左長），WiFi 訊號圖示接在點點左邊
-
+  const int np = nPages();
+  const int dot0 = 154 - (np - 1) * 7;
+  if (wifiMode) {                               // WiFi 訊號小圖示：實心格數 = 訊號強度；斷線時空心並閃爍
+    int bars = wifiBars();
     int wx = dot0 - 7 - 8;
     bool blinkOff = bars < 0 && (millis() / 500) % 2;
     for (int k = 0; k < 3 && !blinkOff; k++) {

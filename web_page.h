@@ -3,7 +3,8 @@
 // 電腦端 ClaudeMeter App 裡面也是這一頁（pc/settings_page.html，內容相同）
 // 吉祥物 GIF 的轉檔（偵測像素格子、去背、對齊、壓縮）在瀏覽器裡做，ESP32 只負責存和播
 #pragma once
-static const char WEB_PAGE[] PROGMEM = R"rawliteral(<html lang="zh-Hant"><head><meta charset="utf-8">
+static const char WEB_PAGE[] PROGMEM = R"rawliteral(
+<html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>用量顯示器設定</title>
 <style>
