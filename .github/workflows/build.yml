@@ -38,6 +38,10 @@ jobs:
           VER=$(grep -oP '#define FW_VERSION "\K[^"]+' meter.cpp)
           APPVER=$(grep -oP '^VERSION = "\K[^"]+' pc/claude_meter_app.pyw)
           test "$VER" = "$APPVER" || { echo "韌體 $VER 和 App $APPVER 版本號不一樣"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            test "$TAG" = "$VER" || { echo "標籤 $TAG 跟程式裡的版本號 $VER 不一樣：標籤要打在升版本號的那個 commit 上"; exit 1; }
+          fi
           mkdir -p dist
           cp out/claude_meter.ino.bin "dist/claude_meter_${VER}.bin"
           python pc/flasher.py --merge out/claude_meter.ino.bin out/claude_meter.ino.bootloader.bin out/claude_meter.ino.partitions.bin "dist/claude_meter_${VER}_full.bin"
