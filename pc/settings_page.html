@@ -139,7 +139,7 @@ input[type=text],input[type=password]{width:100%}
 .tbar .ok{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
 #mirror{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:12px;box-shadow:0 24px 64px #0007;animation:popIn .22s var(--ease)}
 #mirror canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px;background:#000}
-#mback{display:none;position:fixed;inset:0;z-index:20;background:#0000008c;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s}#mirror:not([style*="none"])~#mback,#lbDlg:not([style*="none"])~#mback{display:block}
+#mback{display:none;position:fixed;inset:0;z-index:20;background:#0000008c;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s}#mirror:not([style*="none"])~#mback{display:block}
 @keyframes popIn{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}}
 .mh{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}.mh b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-right:7px;vertical-align:2px}
 .mh span{color:var(--mute);flex:1}
@@ -163,12 +163,11 @@ details.dev[open] summary::before{transform:rotate(45deg)}details.dev summary:ho
 .lbr .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .nm small{color:var(--mute);font-weight:400;margin-left:6px}
 .lbr .eat{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-left:7px;vertical-align:2px}
 .lbr{cursor:pointer;transition:background .15s}.lbr:hover{background:var(--bg2)}
-.lbr .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;display:flex;align-items:center;justify-content:flex-end;gap:6px}.lbr .lch{width:15px;height:15px;color:var(--mute)}
-.dlg{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:20px;box-shadow:0 24px 64px #0007;animation:popIn .22s var(--ease)}
-.dh{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}.dh>div{flex:1}.dh h2{margin:0 0 2px;font-size:18px}.dh .rkn{font-size:13px;color:var(--mute)}
-.dh button{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:6px;width:30px;height:28px;cursor:pointer}.dh button:hover{color:var(--ink)}
-.lbg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lbg div{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px}.lbg span{display:block;font-size:12.5px;color:var(--mute)}.lbg b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.dlg h4{font-size:13px;font-weight:500;color:var(--mute);margin:18px 0 4px}.dlg .note{margin:0}
+.lbr .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;display:flex;align-items:center;justify-content:flex-end;gap:6px}.lbr .lch{width:15px;height:15px;color:var(--mute);transition:transform .22s var(--ease)}.lbr.open .lch{transform:rotate(90deg)}
+.lbd{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s var(--ease)}.lbd>div{min-height:0;overflow:hidden}.lbr.open .lbd{grid-template-rows:1fr}
+.lbg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:12px}.lbg div{border:1px solid var(--line);border-radius:var(--rs);padding:8px 10px;background:var(--card)}.lbg span{display:block;font-size:12px;color:var(--mute)}.lbg b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.ach{font-size:13px;color:var(--mute);padding:10px 0 2px}.ach span{color:var(--ink2);margin-right:10px}
+@media(max-width:560px){.lbg{grid-template-columns:1fr 1fr}}
 .lbr .bars{grid-column:2/4;display:flex;gap:10px;font-size:12px;color:var(--mute);align-items:center}
 .lbr .bars i{flex:1;height:3px;border-radius:3px;background:var(--bg2);overflow:hidden;display:block}.lbr .bars i b{display:block;height:100%;transition:width .4s var(--ease)}
 .lbe{padding:14px;text-align:center;color:var(--mute)}
@@ -350,7 +349,6 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 </section>
 </main><aside id="side"></aside></div>
 <div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mdfps"></span><span id="mfps" style="flex:none"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
-<div id="lbDlg" class="dlg" style="display:none" role="dialog"><div class="dh"><div><h2></h2><span class="rkn"></span></div><button id="lbX" type="button" title="關閉">✕</button></div><div class="lbg"></div><h4>成就</h4><p class="note">即將推出</p></div>
 <div id="mback"></div><div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
 <script>
@@ -1118,22 +1116,22 @@ const LBK=['u5','uw','td'];
 let lbCfg=null,lbDirty=false;
 const lbCol=p=>p<60?'var(--ink2)':p<85?'var(--warn)':'var(--bad)';
 function lbBar(lbl,v){return '<span>'+lbl+'</span><i><b style="width:'+(v==null||v<0?0:v)+'%;background:'+lbCol(v||0)+'"></b></i><span>'+(v==null||v<0?'--':Math.round(v)+'%')+'</span>'}
-let lbRows=[];
 function lbRender(rows,sortKey,on,n){
-  const box=$('#lbList');lbRows=rows||[];
+  const box=$('#lbList');
   if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒加入：按「排行榜設定」打開':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
-  box.innerHTML=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
-    return '<div class="lbr'+(r.me?' me':'')+'" data-i="'+(r.rank-1)+'" role="button" tabindex="0"><div class="rk">'+r.rank+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?'<small>跨網路</small>':'')+'</div><div class="v">'+v+'<svg class="i lch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></svg></div>'+
-    '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div></div>'}).join('')+
+  const h=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
+    const k=lbKey(r),pc=x=>x==null||x<0?'--':Math.round(x)+'%';
+    const det='<div class="lbd"><div><div class="lbg">'+[['5 小時',pc(r.u5)],['每週',pc(r.uw)],['今天',big(r.td||0)],['總使用量',r.lt?big(r.lt):'--']].map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div><div class="ach"><span>成就</span>即將推出</div></div></div>';
+    return '<div class="lbr'+(r.me?' me':'')+(k===lbOpenK?' open':'')+'" data-k="'+esc(k)+'" role="button" tabindex="0" aria-expanded="'+(k===lbOpenK)+'"><div class="rk">'+r.rank+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?'<small>跨網路</small>':'')+'</div><div class="v">'+v+'<svg class="i lch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></svg></div>'+
+    '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div>'+det+'</div>'}).join('')+
     (n<2?'<div class="lbe">正在找同一個網路裡的其他顯示器…</div>':'');
+  if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h}
 }
-function lbOpen(r){if(!r)return;const d=$('#lbDlg'),pc=v=>v==null||v<0?'--':Math.round(v)+'%';
-  d.querySelector('h2').textContent=r.name||r.screen||'?';d.querySelector('.rkn').textContent=T('第')+' '+r.rank+' '+T('名');
-  d.querySelector('.lbg').innerHTML=[['5 小時',pc(r.u5)],['每週',pc(r.uw)],['今天',big(r.td||0)],['總使用量',r.lt?big(r.lt):'--']].map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('');
-  d.style.display=''}
-$('#lbList').addEventListener('click',e=>{const x=e.target.closest('.lbr');if(x)lbOpen(lbRows[+x.dataset.i])});
-$('#lbList').addEventListener('keydown',e=>{const x=e.target.closest('.lbr');if(x&&(e.key==='Enter'||e.key===' ')){e.preventDefault();lbOpen(lbRows[+x.dataset.i])}});
-$('#lbX').addEventListener('click',()=>{$('#lbDlg').style.display='none'});
+// 點一列就在下面展開詳細（抽屜），再點一次收起來
+let lbOpenK='';const lbKey=r=>String(r.name||r.screen||r.rank);
+function lbTog(x){if(!x)return;const k=x.dataset.k,o=!x.classList.contains('open');$$('#lbList .lbr.open').forEach(e=>{e.classList.remove('open');e.setAttribute('aria-expanded','false')});if(o){x.classList.add('open');x.setAttribute('aria-expanded','true')}lbOpenK=o?k:''}
+$('#lbList').addEventListener('click',e=>lbTog(e.target.closest('.lbr')));
+$('#lbList').addEventListener('keydown',e=>{const x=e.target.closest('.lbr');if(x&&(e.key==='Enter'||e.key===' ')){e.preventDefault();lbTog(x)}});
 async function lbTick(){
   try{
     if(APP){
@@ -1355,7 +1353,7 @@ function place(){if(wide.matches){if(sc.parentNode!==aside)aside.appendChild(sc)
 wide.addEventListener('change',place);place();
 // 即時畫面：畫面中間跳出來，點外面或按 Esc 關掉
 q('#sideBtn').addEventListener('click',()=>cmMir.on()?q('#mclose').click():cmMir.open());
-q('#mback').addEventListener('click',()=>{if(cmMir.on())q('#mclose').click();q('#lbDlg').style.display='none'});
-addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(cmMir.on())q('#mclose').click();q('#lbDlg').style.display='none'});
+q('#mback').addEventListener('click',()=>q('#mclose').click());
+addEventListener('keydown',e=>{if(e.key==='Escape'&&cmMir.on())q('#mclose').click()});
 }
 </script></body></html>
