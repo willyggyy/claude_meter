@@ -65,7 +65,7 @@ nav#jump .tab span,nav#jump .brand span{opacity:0;transform:translateX(-8px);tra
 nav#jump.open .tab span,nav#jump.open .brand span{opacity:1;transform:none;transition-delay:.03s}
 nav#jump .subs{display:grid;grid-template-rows:0fr;transition:grid-template-rows .18s var(--ease)}
 nav#jump .subs>div{min-height:0;overflow:hidden;margin-left:21px;padding-left:12px;border-left:1px solid var(--line)}
-nav#jump.open .on .subs{grid-template-rows:1fr}
+nav#jump.open.picked .on .subs{grid-template-rows:1fr}
 nav#jump .subs a{display:block;font-size:13.5px;padding:5px 10px;white-space:nowrap;border-radius:6px}
 nav#jump .subs a.on{color:var(--ink);font-weight:500}
 nav#jump .subs>div>a:first-child{margin-top:4px}nav#jump .subs>div>a:last-child{margin-bottom:8px}
@@ -270,24 +270,24 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <p class="note">睡著時設 0 就是關掉背光。</p></div>
 </section>
 <section class="pane" id="plb" data-t="排行榜">
-<div class="card" id="lbCard"><h2 data-n="排行榜">排行榜（跟室友的顯示器連動）</h2>
+<div class="card" id="lbCard"><h2 data-n="排行榜">排行榜</h2>
 <div class="lb" id="lbList"><div class="lbe">讀取中…</div></div>
 <p class="note" id="lbNote"></p>
 <button class="btn" id="lbSetBtn" type="button" style="display:none">排行榜設定</button>
 <div id="lbSet" style="display:none">
 <div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
 <div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
-<div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 302寢" autocomplete="off">
+<div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 team-a" autocomplete="off">
 <div class="row"><label>跨網路（朋友不在同一個 WiFi 也能比）</label></div><div class="seg" id="lbNet"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
 <p class="note" id="lbNetSt"></p>
 <div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
-<div class="row"><label>找不到室友？手動填他們電腦的 IP（逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
+<div class="row"><label>其他電腦的 IP（自動找不到時填，逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
 <button class="btn main" id="lbSave" type="button">儲存</button>
-<p class="note">打開後，這台電腦每 5 秒在<b>同一個網路</b>（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。<b>不會</b>送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；<b>跨網路</b>改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。<br>第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。<span id="lbMyIp"></span></p></div></div>
+<p class="note">同一個網路的電腦會自動出現。朋友在別的網路：雙方打開「跨網路」並填一樣的群組密語。只送出暱稱、用量和 token 數。Windows 跳出防火牆視窗時請按「允許」。<span id="lbMyIp"></span></p></div></div>
 </section>
 <section class="pane" id="p3" data-t="連線與更新">
 <div class="card"><h2 data-n="WiFi">WiFi</h2>
-<p class="note">在宿舍：把筆電的「行動熱點」打開，頻段選 <b>2.4 GHz</b>（ESP32 只能連 2.4 GHz），再從下面選它。</p>
+<p class="note">只能連 <b>2.4 GHz</b> 的 WiFi。沒有的話，可以開筆電的「行動熱點」並選 2.4 GHz。</p>
 <button class="btn" id="scan">掃描附近的 WiFi</button>
 <div id="nets"></div>
 <input type="text" id="ssid" placeholder="WiFi 名稱" autocomplete="off">
@@ -405,7 +405,7 @@ const EN={
 '螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。':'While the screen is dim (mascot asleep or PC off), a press only wakes it up without changing pages; press again while it\'s lit to change pages.',
 '用量衝到 100% 時跳 GAME OVER':'Show GAME OVER when usage hits 100%','現在試一次':'Try it now','畫面方向':'Orientation','正常':'Normal','上下顛倒':'Upside down',
 // WiFi
-'在宿舍：把筆電的「行動熱點」打開，頻段選':'In a dorm: turn on your laptop\'s Mobile Hotspot, set the band to','（ESP32 只能連 2.4 GHz），再從下面選它。':' (ESP32 only supports 2.4 GHz), then pick it below.','掃描附近的 WiFi':'Scan for WiFi','WiFi 名稱':'WiFi name','WiFi 密碼':'WiFi password','儲存並連線':'Save & connect',
+'只能連':'Only ','的 WiFi。沒有的話，可以開筆電的「行動熱點」並選 2.4 GHz。':' WiFi works. If you don\'t have one, turn on your laptop\'s Mobile Hotspot and pick 2.4 GHz.','掃描附近的 WiFi':'Scan for WiFi','WiFi 名稱':'WiFi name','WiFi 密碼':'WiFi password','儲存並連線':'Save & connect',
 '掃描中…（約 3 秒）':'Scanning… (about 3 s)','強':'Strong','中':'Medium','弱':'Weak','沒找到，確認熱點有開、是 2.4 GHz':'Nothing found. Make sure the hotspot is on and 2.4 GHz.','掃描失敗，再試一次':'Scan failed, try again','先選或輸入 WiFi 名稱':'Pick or type a WiFi name first',
 '已送出；如果這頁斷線，代表顯示器已經切到新的 WiFi 了。':'Sent. If this page disconnects, the display has switched to the new WiFi.','重新開機中…':'Rebooting…',
 // OTA
@@ -427,18 +427,18 @@ const EN={
 '第 6 頁：電腦效能（CPU / RAM / GPU）':'Page 6: PC stats (CPU / RAM / GPU)','電腦效能':'PC stats','關閉':'Off',
 '關掉就不送，顯示器按鈕會跳過這一頁。CPU 溫度想要更準：開著':'When off nothing is sent and the button skips this page. For a more accurate CPU temperature, run',
 '，在選單打開 Options → Remote Web Server，App 會自動改用它的數字。':', turn on Options → Remote Web Server in its menu, and the App switches to its readings automatically.',
-'排行榜（跟室友的顯示器連動）':'Leaderboard (linked with your roommates\' displays)','參加排行榜':'Join the leaderboard',
+'參加排行榜':'Join the leaderboard',
 '暱稱（顯示器螢幕只顯示英文、數字）':'Nickname (the display only shows letters and digits)','例如 Willy':'e.g. Willy',
-'群組密語（選填：密語一樣的人才看得到彼此）':'Group passphrase (optional: only people with the same one see each other)','例如 302寢':'e.g. Room302',
+'群組密語（選填：密語一樣的人才看得到彼此）':'Group passphrase (optional: only people with the same one see each other)','例如 team-a':'e.g. team-a',
 '跨網路（朋友不在同一個 WiFi 也能比）':'Across networks (compete with friends on other WiFi)','排名依據':'Rank by','5 小時用量':'5-hour usage','每週用量':'Weekly usage','今天的 token':'Tokens today',
-'找不到室友？手動填他們電腦的 IP（逗號分開）':'Can\'t find your roommates? Enter their PCs\' IPs (comma-separated)',
-'打開後，這台電腦每 5 秒在':'When on, every 5 s this PC broadcasts on the ','同一個網路':'same network',
-'（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。':' (same WiFi, router or phone hotspot): nickname, 5-hour %, weekly %, tokens today, and whether you\'re active. ',
-'不會':'Never','送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；':' sent: project names, conversations or login data. Everyone has to turn it on in their own App to see each other. ',
+'其他電腦的 IP（自動找不到時填，逗號分開）':'Other PCs\' IPs (if not found automatically, comma-separated)',
+'同一個網路':'same network',
+
+'不會':'Never',
 '跨網路':'Across networks',
-'改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。':' exchanges every 15 s through a free public relay (broker.emqx.io). It needs a group passphrase: data is encrypted with it so the relay only sees gibberish, and friends with the same passphrase share one board. The display gets an extra "Leaderboard" page you reach with the button.',
-'第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。':'The first time, Windows may ask about the firewall: click "Allow" (private networks). School and dorm WiFi often blocks devices from seeing each other: if the broadcast finds nobody, enter your roommates\' IPs; if that still fails, everyone joins the same phone hotspot.',
-'還沒打開：在下面選「開」，室友也打開後就會出現在這裡':'Not on yet: choose "On" below. Roommates show up here once they turn it on too.',
+
+
+'還沒加入：按「排行榜設定」打開':'Not joined yet: open "Leaderboard settings"','同一個網路的電腦會自動出現。朋友在別的網路：雙方打開「跨網路」並填一樣的群組密語。只送出暱稱、用量和 token 數。Windows 跳出防火牆視窗時請按「允許」。':'PCs on the same network show up automatically. For friends on other networks, both turn on "Across networks" and use the same group passphrase. Only nickname, usage and token counts are sent. If Windows shows a firewall prompt, click "Allow".','要改暱稱或關掉：到電腦的 ClaudeMeter App 設定。':'To change your nickname or turn it off, use the ClaudeMeter App on your PC.',
 '電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）':'The PC hasn\'t turned on the leaderboard (turn it on under "Leaderboard" in the ClaudeMeter App)',
 '你':'you','正在用':'Active','週':'wk','正在找同一個網路裡的其他顯示器…':'Looking for other displays on this network…',
 '排行榜設定已儲存':'Leaderboard settings saved','存不起來':'Couldn\'t save','先取個暱稱':'Pick a nickname first',
@@ -467,8 +467,8 @@ const RX=[
 [/^用 OTA 更新（(WiFi|USB 線)，不用進燒錄模式）…$/,(m,h)=>'Updating over OTA ('+(h==='WiFi'?'WiFi':'USB cable')+', no boot mode needed)…'],[/^下載 (\S+) (.+)$/,'Downloading $1 $2'],[/^編譯 (\S+) 中…（第一次大約 2～4 分鐘，之後會快很多）$/,'Building $1… (about 2–4 min the first time, much faster after that)'],
 [/^完成：(.+)$/,'Done: $1'],[/^顯示器已更新到 (\S+)，正在重新開機（約 10 秒）$/,'Display updated to $1, rebooting (about 10 s)'],[/^連接 (\S+)…（沒反應的話按住板子上的 BOOT 鍵）$/,'Connecting to $1… (if nothing happens, hold the BOOT button on the board)'],[/^連接 (\S+)…$/,'Connecting to $1…'],
 [/^寫入中 (\d+)%（(.+)）$/,(m,p,w)=>'Writing '+p+'% ('+({'分割表':'partition table','程式':'app'}[w]||w)+')'],[/^GitHub 找不到 (\S+) 的韌體（(.+)）$/,'No firmware for $1 on GitHub ($2)'],[/^連不上 GitHub（(.+)）$/,'Can\'t reach GitHub ($1)'],
-[/^今天 (\S+)$/,'today $1'],[/^共 (\d+) 台（只列出前幾名和你）。要改暱稱或關掉：在電腦的 ClaudeMeter App 裡設定。$/,'$1 displays (showing the top few and you). To change your nickname or turn it off, use the ClaudeMeter App on your PC.'],
-[/^(?:共 (\d+) 台，)?顯示器螢幕上你的名字是$/,(m,n)=>(n?n+' displays. ':'')+'Your name on the display is'],[/^這台電腦的 IP：(.+)$/,(m,ips)=>'This PC\'s IP: '+ips.replace(/、/g,', ')],
+[/^今天 (\S+)$/,'today $1'],
+[/^這台電腦的 IP：(.+)$/,(m,ips)=>'This PC\'s IP: '+ips.replace(/、/g,', ')],
 [/^已連上 (.+)$/,'Connected via $1'],[/^連不上中繼站（(.+)）$/,'Can\'t reach the relay ($1)'],[/^UDP (\d+) 開不起來：(.*)$/,'Can\'t open UDP $1: $2'],[/^斷線（代碼 (\d+)）$/,'disconnected (code $1)'],
 [/^已連 (.+)$/,(m,d)=>'connected '+tr(d)],[/^開機後斷線 (\d+) 次(?:（最後：(.+)）)?$/,(m,n,w)=>n+' drops since boot'+(w?' (last: '+tr(w)+')':'')],[/^目前數字是 (\d+) 分鐘前的$/,'numbers are $1 min old'],
 ];
@@ -1115,7 +1115,7 @@ const lbCol=p=>p<60?'var(--ink2)':p<85?'var(--warn)':'var(--bad)';
 function lbBar(lbl,v){return '<span>'+lbl+'</span><i><b style="width:'+(v==null||v<0?0:v)+'%;background:'+lbCol(v||0)+'"></b></i><span>'+(v==null||v<0?'--':Math.round(v)+'%')+'</span>'}
 function lbRender(rows,sortKey,on,n){
   const box=$('#lbList');
-  if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒打開：在下面選「開」，室友也打開後就會出現在這裡':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
+  if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒加入：按「排行榜設定」打開':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
   box.innerHTML=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
     return '<div class="lbr'+(r.me?' me':'')+'"><div class="rk">'+r.rank+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?'<small>跨網路</small>':'')+'</div><div class="v">'+v+'</div>'+
     '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div></div>'}).join('')+
@@ -1132,12 +1132,12 @@ async function lbTick(){
       $$('#lbOn button').forEach(b=>b.classList.toggle('on',b.dataset.v===(j.on?'1':'0')));
       $$('#lbSort button').forEach(b=>b.classList.toggle('on',b.dataset.v===j.sort));
       const me=j.rows.find(r=>r.me);
-      $('#lbNote').innerHTML=j.err?'<span class="warn">'+esc(j.err)+'</span>':(j.on?(j.rows.length>1?'共 '+j.rows.length+' 台，':'')+'顯示器螢幕上你的名字是 <b>'+esc(me?me.screen:'')+'</b>':'');
+      $('#lbNote').innerHTML=j.err?'<span class="warn">'+esc(j.err)+'</span>':'';
       $('#lbMyIp').textContent=j.ips&&j.ips.length?'　這台電腦的 IP：'+j.ips.join('、'):'';
     }else{
       const j=await api('/api/lb');
       lbRender(j.rows.map(r=>({rank:r.r,name:r.name,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat})),LBK[j.s]||'u5',j.on,j.n);
-      $('#lbNote').textContent=j.on?'共 '+j.n+' 台（只列出前幾名和你）。要改暱稱或關掉：在電腦的 ClaudeMeter App 裡設定。':'';
+      $('#lbNote').textContent=j.on?'要改暱稱或關掉：到電腦的 ClaudeMeter App 設定。':'';
     }
   }catch(e){}
   setTimeout(lbTick,APP?2500:5000);
@@ -1317,12 +1317,12 @@ let cur=-1;
 const ind=q('#tabInd');function slide(){const g=grps[cur];if(g&&g.offsetWidth){ind.style.width=g.offsetWidth+'px';ind.style.transform='translateX('+g.offsetLeft+'px)'}}
 addEventListener('resize',slide);
 // 電腦：滑鼠移到左邊那條就滑出；稍微停一下才開、離開稍微等一下才收，滑過去不會一直閃
-let ot=0;const open=v=>{clearTimeout(ot);ot=setTimeout(()=>nav.classList.toggle('open',v),v?0:120)};
+let ot=0;const open=v=>{clearTimeout(ot);ot=setTimeout(()=>{nav.classList.toggle('open',v);if(!v)nav.classList.remove('picked')},v?0:120)};
 nav.addEventListener('mouseenter',()=>open(true));nav.addEventListener('mouseleave',()=>open(false));
 nav.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))open(true)});nav.addEventListener('focusout',()=>open(false));
 function show(i,keep){if(i===cur)return;cur=i;panes.forEach((p,k)=>p.classList.toggle('on',k===i));grps.forEach((g,k)=>g.classList.toggle('on',k===i));slide();
   try{localStorage.cmTab=i}catch(e){}if(!keep)scrollTo({top:0});tick()}
-nav.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const i=grps.indexOf(a.closest('.grp'));
+nav.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();if(!a.dataset.c)nav.classList.add('picked');const i=grps.indexOf(a.closest('.grp'));
   if(a.dataset.c){show(i,1);q('#'+a.dataset.c).scrollIntoView({behavior:calm?'auto':'smooth'})}else if(i===cur)scrollTo({top:0,behavior:calm?'auto':'smooth'});else show(i)});
 function tick(){
   qa('input[type=range]').forEach(fill);
