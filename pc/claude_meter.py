@@ -19,6 +19,7 @@ claude_meter.py — 把 Claude 用量和「現在誰在吃 token」送到 ESP32 
   - 用量多久問一次：有在用 Claude 時約 60 秒，閒著 5 分鐘；被限流會自動放慢並記住
 """
 import argparse
+import hashlib
 import json
 import socket
 import threading
@@ -441,6 +442,7 @@ def read_token():
 
 
 CACHE = BASE / "usage_cache.json"
+LIFETIME = BASE / "lifetime.json"        # 累計 token：每個紀錄檔算了多少＋已被刪掉的舊紀錄總和
 DISPLAY_CFG = BASE / "display.json"
 DISPLAY_DEFAULT = {"brightness": 100, "sleep_brightness": 15,
                    "saturation": 130, "contrast": 110, "panel_gamma": 0, "pure_black": True,
@@ -487,6 +489,22 @@ def load_cache():
         return json.loads(CACHE.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+def load_lifetime():
+    try:
+        return json.loads(LIFETIME.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_lifetime(d):
+    try:
+        tmp = LIFETIME.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d), encoding="utf-8")
+        tmp.replace(LIFETIME)
+    except OSError:
+        pass
 
 
 def save_cache(**kw):
@@ -640,13 +658,53 @@ def day_start():
     return n.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
 
 
+def usage_tokens(u):
+    """一則回覆用掉的 token：輸入＋輸出＋寫入快取＋讀取快取（跟 ccusage／官方統計的「總 token」一樣）。
+    v1.21 以前沒算「讀取快取」，但 Claude Code 每一輪都會重讀整段對話，這部分常常佔總量的 7～9 成"""
+    return sum(int(u.get(k) or 0) for k in
+               ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+
+
+class TokenBook:
+    """同一則回覆在紀錄檔裡會寫好幾行（串流中途各寫一次，前面幾行的數字還不完整）。
+    每則回覆只算一次：有 stop_reason（已完成）的那行為準；還沒完成就先用最新一行，之後再補差額。
+    v1.21 以前是「第一行為準」，輸出 token 會少算"""
+
+    def __init__(self):
+        self.best = {}                  # key → (已完成?, token)
+
+    def add(self, key, done, tok):
+        """回傳這一行要加進總量多少（可能是 0 或補差額）"""
+        if not key:
+            return tok
+        old = self.best.get(key)
+        if old is None:
+            self.best[key] = (done, tok)
+            return tok
+        if old[0] and not done:         # 已經有完成的那行了：後面的中途紀錄不理
+            return 0
+        self.best[key] = (done, tok)
+        return tok - old[1]
+
+    def __len__(self):
+        return len(self.best)
+
+    def clear(self):
+        self.best.clear()
+
+
+def entry_key(j):
+    msg = j.get("message") or {}
+    return (msg.get("id"), j.get("requestId")) if msg.get("id") else None
+
+
 class Scanner:
     WINDOW = 60
 
     def __init__(self, root):
         self.root = root
         self.pos, self.tail = {}, {}
-        self.seen = set()
+        self.seen = TokenBook()
         self.events = deque()           # (epoch, project, model, tokens)
         self.today = 0
         self.day = day_start()
@@ -662,17 +720,14 @@ class Scanner:
         u = msg.get("usage") or {}
         if not u:
             return
-        key = (msg.get("id"), j.get("requestId"))
-        if key[0] and key[1]:
-            if key in self.seen:
-                return
-            self.seen.add(key)
-        tok = int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0)
+        tok = self.seen.add(entry_key(j), bool(msg.get("stop_reason")), usage_tokens(u))
+        if not tok:
+            return
         ts = iso_to_epoch(j.get("timestamp")) or time.time()
         proj = clean_name(Path(j["cwd"]).name, fallback_proj) if j.get("cwd") else fallback_proj
         if ts >= self.day:
             self.today += tok
-        if ts >= time.time() - self.WINDOW:
+        if tok > 0 and ts >= time.time() - self.WINDOW:
             self.events.append((ts, proj, short_model(msg.get("model")), tok))
 
     def poll(self):
@@ -724,17 +779,55 @@ class Lifetime:
     """累計 token：在背景把所有對話紀錄從頭加總一次，之後每分鐘只讀新增的部分"""
 
     def __init__(self):
-        self.root, self.total, self.ready = None, 0, False
-        self.pos, self.tail, self.seen = {}, {}, set()
+        self._reset(None)
 
     def _reset(self, root):
         self.root, self.total, self.ready = root, 0, False
-        self.pos, self.tail, self.seen = {}, {}, set()
+        self.pos, self.tail, self.seen = {}, {}, TokenBook()
+        self.owner, self.per_file = {}, {}            # 每則回覆算在哪個檔案、每個檔案算了多少
+        st = load_lifetime()
+        self.gone = int(st.get("gone") or 0)          # 已經被 Claude Code 刪掉的舊紀錄（30 天自動清理）
+        self.saved = st.get("files") or {}
+        # 被刪掉的紀錄裡有哪些回覆（短雜湊）：續接對話時舊回覆會被複製到新檔，重開 App 時不要再算一次
+        self.gone_keys = list(st.get("gone_keys") or [])
+        for h in self.gone_keys:
+            self.seen.best[h] = (True, 0)
+        self.dirty = False
+
+    @staticmethod
+    def _h(key):
+        return hashlib.blake2s(repr(key).encode(), digest_size=6).hexdigest()
+
+    def _forget_deleted(self, alive):
+        """紀錄檔不見了（Claude Code 預設刪掉 30 天前的對話）：它算過的 token 留在「已刪除」裡，累計不會倒退"""
+        root = str(self.root)
+        for name in [n for n in self.saved if n.startswith(root) and n not in alive]:
+            tok = self.saved.pop(name)
+            self.gone += self.per_file.pop(name, int(tok))    # 這次有算到就用這次的數字，不然用上次存的
+            self.dirty = True
+        for f in [f for f in self.per_file if f not in alive]:
+            self.gone += self.per_file.pop(f)
+            self.dirty = True
+        dead = {f for f in set(self.owner.values()) if f not in alive}
+        if dead:
+            for k in [k for k, f in self.owner.items() if f in dead]:
+                self.gone_keys.append(self._h(k))
+                del self.owner[k]
+            del self.gone_keys[:-300000]                # 最多記 30 萬則（大約 4 MB）
+
+    def save(self):
+        if not self.dirty:
+            return
+        self.saved.update(self.per_file)
+        save_lifetime({"gone": self.gone, "files": self.saved, "gone_keys": self.gone_keys})
+        self.dirty = False
 
     def scan(self):
         if not self.root or not self.root.exists():
             return
+        alive = set()
         for f in self.root.rglob("*.jsonl"):
+            alive.add(str(f))
             try:
                 size = f.stat().st_size
             except OSError:
@@ -762,12 +855,16 @@ class Lifetime:
                     continue
                 msg = j.get("message") or {}
                 u = msg.get("usage") or {}
-                k = hash((msg.get("id"), j.get("requestId")))
-                if msg.get("id") and k in self.seen:
+                key = entry_key(j)
+                if key and self._h(key) in self.seen.best:   # 已被刪掉的檔案算過了
                     continue
-                self.seen.add(k)
-                self.total += int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0) + \
-                    int(u.get("cache_creation_input_tokens") or 0)
+                d = self.seen.add(key, bool(msg.get("stop_reason")), usage_tokens(u))
+                if d:
+                    owner = self.owner.setdefault(key, str(f)) if key else str(f)
+                    self.per_file[owner] = self.per_file.get(owner, 0) + d
+                    self.dirty = True
+        self._forget_deleted(alive)
+        self.total = self.gone + sum(self.per_file.values())
 
     def run(self, get_root, stop):
         while not (stop and stop.is_set()):
@@ -778,6 +875,8 @@ class Lifetime:
                 t0 = time.time()
                 first = not self.ready
                 self.scan()
+                if self.root and self.root.exists():
+                    self.save()
                 if first and self.root and self.root.exists():
                     self.ready = True
                     save_cache(lt=self.total)
