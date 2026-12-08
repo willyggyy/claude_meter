@@ -2,7 +2,7 @@
 
 用 ESP32 + 1.8 吋 TFT 做的桌上小螢幕，即時顯示 Claude 的用量（5 小時、每週）、哪個專案正在吃 token、重置倒數，還有一隻像素風小橘狐（可以換成自己的 GIF）。電腦端的 **ClaudeMeter.exe** 負責讀用量，透過 USB 線或 WiFi 送給顯示器。
 
-目前版本：**v1.20**（韌體和 App 同一個版本號）
+目前版本：**v1.21**（韌體和 App 同一個版本號）
 
 ---
 
@@ -64,6 +64,24 @@
 
 ---
 
+## 筆電關機時也要更新：找一台一直開著的小電腦當「中繼」
+
+顯示器本身不會登入你的 Claude 帳號，用量一定要由「有登入官方 Claude Code 的電腦」去問，再用 USB / WiFi 送過來。
+筆電睡覺時，可以改由一台一直開著的小電腦（樹莓派、舊筆電、家裡的桌機都行）幫忙：
+
+1. 顯示器開機選單選 **WiFi**，連上家裡的 WiFi
+2. 小電腦（Linux / 樹莓派）裝官方 Claude Code 並登入：`curl -fsSL https://claude.ai/install.sh | bash`，然後執行 `claude` → `/login`
+3. 把 `pc/claude_meter.py` 和 `pc/relay_setup.sh` 複製到小電腦同一個資料夾，執行 `bash relay_setup.sh`
+4. 完成：開機自動執行，掛掉會自己重開；看狀態用 `journalctl --user -u claude-meter -f`
+
+Windows 桌機的話，直接在那台開 ClaudeMeter.exe 就好。筆電和小電腦可以同時開，顯示器會收最新的那筆。
+
+**為什麼不讓 ESP32 自己登入？** 技術上做得到（ESP32 跑 HTTPS 和 OAuth 都沒問題），但 Anthropic 的規定是 Claude 帳號的登入憑證只能給官方 App 使用，
+第三方裝置不可以保存或代用（[Claude Code 法律與合規：Authentication and credential use](https://code.claude.com/docs/en/legal-and-compliance)），
+違反的話帳號有被停用的風險；而且 Claude Code 的 refresh token 用一次就換新，顯示器拿去續期會讓電腦上的 Claude Code 被登出。所以改用「官方 Claude Code ＋ 中繼小電腦」這條路。
+
+---
+
 ## 開發者
 
 ### 檔案
@@ -80,6 +98,7 @@ pc/
   flasher.py            更新韌體：先試 OTA，不行用 esptool USB 完整燒錄；找序列埠、檢查驅動、組合完整韌體、下載 Releases
   settings_page.html    App 裡的設定頁
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）
+  relay_setup.sh        樹莓派 / Linux 中繼：筆電關機時由它送用量（裝成 systemd 服務）
 tests/                  用假的 ESP32 測燒錄流程
 .github/workflows/build.yml   自動編譯韌體＋exe，推 tag 自動發布 Release
 ```
