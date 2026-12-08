@@ -587,7 +587,29 @@ def fetch_usage(token):
     return {
         "u5": float(five.get("utilization") or 0), "r5": iso_to_epoch(five.get("resets_at")),
         "uw": float(week.get("utilization") or 0), "rw": iso_to_epoch(week.get("resets_at")),
+        "at": int(time.time()),          # 這筆數字是什麼時候拿到的（判斷是不是過期的舊資料）
     }
+
+
+STALE_AFTER = 30 * 60   # 超過 30 分鐘沒拿到新的用量：螢幕改顯示「--」，不再顯示舊數字
+
+
+def usage_for_display(usage, now=None):
+    """把要送到螢幕的用量整理成「現在還成立」的數字：
+    - 5 小時 / 每週區間的重設時間已經過了：那一格歸零（舊區間的 81% 已經不算了）
+    - 太久沒拿到新資料（電腦睡眠、登入過期、斷網）：回傳 None，螢幕顯示「--」
+    （v1.18 以前會一直顯示最後一次拿到的數字，筆電睡一覺起來就會卡在舊的 81%）"""
+    if not usage:
+        return None
+    now = now or time.time()
+    if now - usage.get("at", 0) > STALE_AFTER:
+        return None
+    u = dict(usage)
+    if u.get("r5") and u["r5"] <= now:
+        u["u5"], u["r5"] = 0.0, 0
+    if u.get("rw") and u["rw"] <= now:
+        u["uw"], u["rw"] = 0.0, 0
+    return u
 
 
 # ---------------------------------------------------------------- 專案紀錄掃描
@@ -768,6 +790,7 @@ def build_line(usage, projects, today, ce=0, lt=None):
     parts = [f"t={now}", f"tz={tz}", f"td={today}", f"ce={ce}"]
     if lt:
         parts.append(f"lt={lt}")
+    usage = usage_for_display(usage)
     if usage:
         parts += ["ok=1", f"u5={usage['u5']:.1f}", f"r5={usage['r5']}", f"uw={usage['uw']:.1f}", f"rw={usage['rw']}"]
     else:
@@ -778,7 +801,7 @@ def build_line(usage, projects, today, ce=0, lt=None):
 
 def demo_data(t):
     u5 = 50 + 45 * math.sin(t / 40)
-    usage = {"u5": max(0, u5), "r5": int(time.time()) + 6200, "uw": 18 + 10 * math.sin(t / 200), "rw": int(time.time()) + 3 * 86400}
+    usage = {"u5": max(0, u5), "r5": int(time.time()) + 6200, "uw": 18 + 10 * math.sin(t / 200), "rw": int(time.time()) + 3 * 86400, "at": int(time.time())}
     phase = int(t / 30) % 3
     projects = [] if phase == 0 else [("esp32-meter", "sonnet", 2400 + int(600 * math.sin(t)))] if phase == 1 else \
         [("my-website", "opus", 5100), ("esp32-meter", "sonnet", 2400), ("data-script", "haiku", 600)]
@@ -997,7 +1020,7 @@ def main(argv=None, stop=None):
             line = build_line(usage, projects, today, 0 if a.demo else ce, lt)
             while OUTBOX:                                   # App 改的設定（休眠時間、亮度…）
                 line = OUTBOX.popleft() + line
-            STATUS.update(usage=usage, projects=projects, today=today, ce=ce, lt=lt,
+            STATUS.update(usage=usage_for_display(usage), projects=projects, today=today, ce=ce, lt=lt,
                           lt_ready=bool(a.demo or (lifetime and lifetime.ready)), usb=usb.port if usb.is_open() else None,
                           wifi=(net.ip if net and net.sock else None), exp=None if a.demo else token_expiry(),
                           next_usage=None if a.demo else usage_due(), interval=None if a.demo else cur_interval(),

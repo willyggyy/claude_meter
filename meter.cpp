@@ -30,7 +30,7 @@
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include "fonts_gen.h"
-#define FW_VERSION "v1.18"   // 小更新 +1；大改版才進 v2
+#define FW_VERSION "v1.19"   // 小更新 +1；大改版才進 v2
 // App 的「第一次燒錄」從 .bin 裡找這串字來認版本（開機時也會印出來，所以不會被編譯器拿掉）
 static const char FW_TAG[] = "CLAUDEMETER_FW=" FW_VERSION;
 
@@ -2062,6 +2062,12 @@ void loop() {
   readNet();
   wifiLoop();
   handleButton();
+  // 5 小時 / 每週區間的重設時間過了，舊的用量就不算了（電腦睡著沒送新資料時，不會一直卡在舊的 81%）
+  if (D.apiOk) {
+    uint32_t ne = nowEpoch();
+    if (ne && D.r5 && ne >= D.r5) { D.u5 = 0; D.r5 = 0; }
+    if (ne && D.rw && ne >= D.rw) { D.uw = 0; D.rw = 0; }
+  }
   uint32_t m = millis();
   if (m - lastHist >= 2000) {
     lastHist = m;
