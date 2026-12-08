@@ -808,6 +808,17 @@ def demo_data(t):
     return usage, projects, 1_240_000 + int(t * 50)
 
 
+def demo_board(t):
+    """展示模式：假裝有三個室友，看得到排行榜長什麼樣子"""
+    me5 = 50 + 45 * math.sin(t / 40)
+    rows = [("Willy", me5, 18 + 10 * math.sin(t / 200), 1_240_000 + int(t * 50), 1),
+            ("Alex", 72 + 20 * math.sin(t / 55), 61, 3_400_000, 2), ("Mei", 35, 22, 820_000, 0),
+            ("Jun", 88 + 10 * math.sin(t / 30), 93, 5_100_000, 2)]
+    rows.sort(key=lambda r: -r[1])
+    return "L s=0 n=4 r=" + ";".join(f"{i + 1},{n},{int(round(a))},{int(round(b))},{c},{f}"
+                                     for i, (n, a, b, c, f) in enumerate(rows)) + "\n"
+
+
 def main(argv=None, stop=None):
     ap = argparse.ArgumentParser(description="Claude 用量 → ESP32 顯示器")
     ap.add_argument("--port")
@@ -908,6 +919,8 @@ def main(argv=None, stop=None):
     if net:
         print("WiFi：會自動尋找顯示器（同一個網路或你的行動熱點）")
     disp_mtime, disp_sent, disp_line = None, 0, ""
+    import leaderboard
+    board = leaderboard.get_board(BASE)                 # 多台顯示器排行榜（預設關閉，App 裡打開）
     last_u5, last_r5, ce = (usage or {}).get("u5"), (usage or {}).get("r5"), 0
 
     while not (stop and stop.is_set()):
@@ -1018,6 +1031,11 @@ def main(argv=None, stop=None):
 
             lt = (lifetime.total if lifetime and lifetime.ready else cache.get("lt")) if not a.demo else 12_450_000
             line = build_line(usage, projects, today, 0 if a.demo else ce, lt)
+            if a.demo:
+                line += demo_board(time.time() - t0)
+            else:
+                board.update(usage_for_display(usage), today, bool((projects and projects[0][2]) or ce > 0))
+                line += board.line()
             while OUTBOX:                                   # App 改的設定（休眠時間、亮度…）
                 line = OUTBOX.popleft() + line
             STATUS.update(usage=usage_for_display(usage), projects=projects, today=today, ce=ce, lt=lt,
