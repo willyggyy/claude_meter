@@ -30,11 +30,24 @@ header .tt{flex:1;line-height:1.15}header .tt small{display:block;font-size:11px
 #live.ok i{background:#1f9d55}#live.ok i::after{animation:ping 1.8s ease-out infinite}
 #live.bad i{background:#c0392b}
 @keyframes ping{from{transform:scale(1);opacity:.8}to{transform:scale(2.8);opacity:0}}
-nav#jump{position:sticky;top:var(--hh,58px);z-index:3;display:flex;gap:6px;overflow-x:auto;padding:8px 12px;background:#0a0c10d9;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #ffffff0d;scrollbar-width:none;justify-content:safe center}
-nav#jump::-webkit-scrollbar{display:none}
-nav#jump a{flex:none;font-size:13px;color:var(--mute);text-decoration:none;padding:5px 11px;border-radius:99px;border:1px solid transparent;transition:color .25s,background .25s,border-color .25s,transform .2s var(--spring)}
-nav#jump a:hover{color:var(--ink);background:#ffffff0a}nav#jump a:active{transform:scale(.92)}
-nav#jump a.on{color:var(--acc2);background:#d977571f;border-color:#d9775755}
+.wrap{display:block}
+nav#jump{position:sticky;top:var(--hh,58px);z-index:3;display:flex;gap:6px;padding:8px 10px;background:#0a0c10d9;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #ffffff0d}
+nav#jump .grp{flex:1;min-width:0}
+nav#jump a{display:block;color:var(--mute);text-decoration:none;border-radius:12px;transition:color .25s,background .25s,transform .2s var(--spring)}
+nav#jump .tab{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 4px;font-size:12.5px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+nav#jump .tab i{font-style:normal;font-size:18px;line-height:1.2}
+nav#jump a:hover{color:var(--ink);background:#ffffff0a}nav#jump a:active{transform:scale(.94)}
+nav#jump .on .tab{color:var(--acc2);background:#d977571f;border-color:#d9775755}
+nav#jump .subs{display:none}
+.pane{display:none}.pane.on{display:block;animation:fadeIn .35s var(--ease)}
+@media(min-width:900px){
+.wrap{display:grid;grid-template-columns:200px minmax(0,660px);gap:22px;justify-content:center;padding:0 18px}
+nav#jump{flex-direction:column;align-self:start;top:calc(var(--hh,58px) + 14px);margin-top:14px;padding:10px;border:1px solid var(--line);border-radius:var(--r);background:#12171ecc}
+nav#jump .tab{flex-direction:row;gap:10px;padding:9px 12px;font-size:15px}
+nav#jump .on .subs{display:block;margin:2px 0 8px 22px;padding-left:12px;border-left:1px solid var(--line)}
+nav#jump .subs a{font-size:13px;padding:4px 8px;border-radius:8px}
+nav#jump .subs a.on{color:var(--ink);background:#ffffff0d}
+main{margin:0;padding-left:0;padding-right:0}}
 main{max-width:660px;margin:0 auto;padding:8px 14px 90px}
 .card{position:relative;background:linear-gradient(180deg,#1a2029e6,#12171ee6);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:14px 0;box-shadow:0 1px 0 #ffffff08 inset,0 10px 30px -12px #000a;transition:transform .35s var(--ease),border-color .35s,box-shadow .35s}
 .card::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(135deg,#d9775700,#d97757aa,#5ec8b800 60%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .4s;pointer-events:none}
@@ -194,8 +207,9 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
 </style></head><body>
 <header><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="22" r="16" fill="#1a0f0a" opacity=".9"/><path d="M8 26a12 12 0 0 1 24 0" fill="none" stroke="#5ec8b8" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="26 40"/><path d="M8 26a12 12 0 0 1 24 0" fill="none" stroke="#f0a07a" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 27 12 40"/><g class="nd"><line x1="20" y1="22" x2="20" y2="11" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g><circle cx="20" cy="22" r="3" fill="#fff"/></svg><div class="tt">用量顯示器設定<small>Claude Meter</small></div><div id="live"><i></i><span>連線中…</span></div><button id="lang" type="button" title="Switch to English" data-noi18n>EN</button></header>
-<nav id="jump"></nav>
+<div class="wrap"><nav id="jump"></nav>
 <main>
+<section class="pane" id="p0" data-t="總覽" data-i="📊">
 <div class="card" id="useCard"><h2 data-i="⏱️" data-n="用量">Claude 用量</h2>
 <div class="gauges">
 <div class="gauge lvx" id="g5"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="tr" cx="60" cy="60" r="48"/><circle class="ar" cx="60" cy="60" r="48"/></svg><div class="gv"><b>--</b><span>5 小時</span></div></div><div class="gr">讀取中…</div></div>
@@ -205,6 +219,95 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <div class="seg" id="qrRow" style="margin-top:10px"><button class="btn" id="qrBtn" type="button">📱 用手機打開</button></div>
 <div id="qrBox" style="display:none"><canvas id="qr" width="1" height="1"></canvas><div><b id="qrUrl"></b><p class="note" id="qrNote"></p></div></div>
 <p class="note" id="homeTip" style="display:none">小技巧：加到主畫面就像一個 App。iPhone：Safari 分享 → 加入主畫面；Android：Chrome 選單 → 加到主畫面。</p></div>
+
+<div class="card"><h2 data-i="📊" data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
+<div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">📺 即時畫面</button></div>
+<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button><button data-pg="4" id="pg5" style="display:none">第 5 頁（排行榜）</button><button data-pg="5" id="pg6" style="display:none">第 6 頁（電腦效能）</button></div></div>
+
+<div class="card" id="lbCard"><h2 data-i="🏆" data-n="排行榜">排行榜（跟室友的顯示器連動）</h2>
+<div class="lb" id="lbList"><div class="lbe">讀取中…</div></div>
+<p class="note" id="lbNote"></p>
+<div id="lbSet" style="display:none">
+<div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
+<div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
+<div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 302寢" autocomplete="off">
+<div class="row"><label>跨網路（朋友不在同一個 WiFi 也能比）</label></div><div class="seg" id="lbNet"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
+<p class="note" id="lbNetSt"></p>
+<div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
+<div class="row"><label>找不到室友？手動填他們電腦的 IP（逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
+<button class="btn main" id="lbSave" type="button">儲存</button>
+<p class="note">打開後，這台電腦每 5 秒在<b>同一個網路</b>（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。<b>不會</b>送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；<b>跨網路</b>改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。<br>第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。<span id="lbMyIp"></span></p></div></div>
+</section>
+<section class="pane" id="p1" data-t="螢幕外觀" data-i="🖥️">
+<div class="card"><h2 data-i="🕹️" data-n="畫面樣式">畫面樣式</h2>
+<h3>第 1 頁錶盤主題</h3>
+<div class="seg" data-seg="dial"><button data-v="0">📊 經典</button><button data-v="1">⏲️ 指針</button><button data-v="2">⭕ 圓環</button><button data-v="3">👾 像素風</button><button data-v="4">📻 復古 VU</button><button data-v="5">🔢 極簡大字</button></div>
+<p class="note">點下去螢幕會跳到第 1 頁，指針從 0 掃上來。指針和 VU 表有彈簧阻尼，用量變化時會甩一下再停住；圓環外圈是 5 小時、內圈是每週；像素風的 HP 血條是「還剩多少」。</p>
+<h3>第 3 頁版面</h3>
+<div class="seg" data-seg="p3"><button data-v="0">原本</button><button data-v="1">A 倒數</button><button data-v="2">B 圓環</button><button data-v="3">C1 上下兩條</button><button data-v="4">C2 兩張卡</button></div>
+<p class="note">點下去螢幕會自動跳到第 3 頁，馬上看得到效果。</p>
+<h3>字型</h3>
+<div class="seg" data-seg="fst"><button data-v="0">預設</button><button data-v="1">像素風</button><button data-v="2">7 段 LCD</button><button data-v="3">打字機</button><button data-v="4">圓潤</button><button data-v="5">科幻</button></div>
+<div class="row"><label>套用到</label></div>
+<div class="seg" data-seg="fsc"><button data-v="0">只換大數字</button><button data-v="1">全部文字</button></div>
+<p class="note">換了以後比原本寬的字會自動縮小一號，版面不會被撐開。7 段 LCD 只有數字，英文維持原本的字；7 段和科幻的小字也維持原本的（太小看不清楚）。</p></div>
+
+<div class="card"><h2 data-i="🎬" data-n="轉場">換頁轉場</h2>
+<div class="seg" data-seg="trans"><button data-v="0">無</button><button data-v="1">推移</button><button data-v="2">往上推</button><button data-v="3">滑入覆蓋</button><button data-v="4">淡入淡出</button><button data-v="5">百葉窗</button><button data-v="6">像素溶解</button><button data-v="7">圓形展開</button><button data-v="8">CRT 關機</button><button data-v="9">隨機</button></div>
+<div class="row"><label>轉場時間</label><b id="v_tms"></b></div><input type="range" min="120" max="1500" step="20" data-k="tms">
+<p class="note">選了螢幕會自動換一頁給你看。CRT 關機會用兩倍時間（先關再開）。</p></div>
+
+<div class="card"><h2 data-i="☀️" data-n="亮度和畫質">亮度和畫質</h2>
+<div class="row"><label>平常亮度</label><b id="v_bri"></b></div><input type="range" min="1" max="100" data-k="bri">
+<div class="row"><label>飽和度</label><b id="v_sat"></b></div><input type="range" min="50" max="250" step="5" data-k="sat">
+<div class="row"><label>對比</label><b id="v_con"></b></div><input type="range" min="70" max="180" step="5" data-k="con">
+<div class="row"><label>面板 Gamma 曲線</label></div><div class="seg" data-seg="gam"><button data-v="0">預設</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div>
+<div class="row"><label>背景</label></div><div class="seg" data-seg="blk"><button data-v="1">純黑</button><button data-v="0">深灰</button></div>
+<div class="row"><label>畫面方向</label></div><div class="seg" data-seg="rot"><button data-v="1">正常</button><button data-v="3">上下顛倒</button></div></div>
+</section>
+<section class="pane" id="p2" data-t="吉祥物" data-i="🦊">
+<div class="card"><h2 data-i="🦊" data-n="吉祥物">吉祥物位置和大小</h2>
+<div class="row"><label>大小</label><b id="v_zoom"></b></div><input type="range" min="80" max="160" step="5" data-k="zoom">
+<div class="row"><label>左右位置</label><b id="v_cx"></b></div><input type="range" min="108" max="152" data-k="cx">
+<div class="row"><label>上下位置（正數往下）</label><b id="v_oy"></b></div><input type="range" min="-24" max="24" data-k="oy">
+<p class="note">往下太多會壓到下面的文字，往上會被橘色標題列切掉；縮小一點就有更多空間可以移。</p>
+<div class="row"><label>花樣什麼時候換</label></div><div class="seg" data-seg="vsw"><button data-v="1">按按鈕換頁時</button><button data-v="0">隨機</button></div>
+<div id="vchBox"><div class="row"><label>隨機換花樣的機率</label><b id="v_vch"></b></div><input type="range" min="0" max="100" step="5" data-k="vch"></div></div>
+
+<div class="card"><h2 data-i="🎞️" data-n="GIF">吉祥物動作（換成自己的 GIF）</h2>
+<div class="seg" style="margin:4px 0 8px"><button class="btn mirrorBtn" type="button">📺 打開即時畫面</button></div>
+<p class="note">點欄位選圖，或直接把 GIF 拖進去：螢幕會先<b>試播</b>，用 ◀ ▶ ▲ ▼ 調位置、－ ＋ 調大小，滿意按「儲存」才換上，按「取消」就回到原本的。轉檔在這個網頁裡做好再傳給顯示器，背景會自動去掉，頭上的特效（例如 zzz）會留著。每個動作最多 3 段：<b>主動作</b>平常播，<b>花樣 2、3</b> 偶爾出現。整個動作都空著就用小橘狐。</p>
+<div class="row"><label>PNG / JPG 這種靜態圖：一張圖由左到右切成幾格</label><select id="strip"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select></div>
+<div id="slotBox"></div>
+<p class="note" id="fsInfo"></p></div>
+
+<div class="card"><h2 data-i="🧠" data-n="情緒和睡覺">情緒和睡覺</h2>
+<div class="row"><label>用量到多少會緊張</label><b id="v_wpct"></b></div><input type="range" min="50" max="100" data-k="wpct">
+<div class="row"><label>哪幾頁會緊張</label></div>
+<div class="chk"><label><input type="checkbox" data-wp="0">第 1 頁</label><label><input type="checkbox" data-wp="1">第 2 頁</label><label><input type="checkbox" data-wp="2">第 3 頁</label><label><input type="checkbox" data-wp="3">第 4 頁</label><label><input type="checkbox" data-wp="4">第 5 頁</label><label><input type="checkbox" data-wp="5">第 6 頁</label></div>
+<div class="row"><label>閒置多久休眠（吉祥物睡覺＋螢幕變暗）</label><b id="v_slp"></b></div><input type="range" min="1" max="60" data-k="slp">
+<div class="row"><label>暗屏時按一下按鈕，亮多久</label><b id="v_wake"></b></div><input type="range" min="5" max="300" step="5" data-k="wake">
+<p class="note">螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。</p>
+<div class="row"><label>用量衝到 100% 時跳 GAME OVER</label></div>
+<div class="seg" data-seg="gov"><button data-v="1">開</button><button data-v="0">關</button><button class="btn" id="goTest" type="button">現在試一次</button></div>
+<div class="row"><label>吉祥物睡著時</label><b id="v_sbr"></b></div><input type="range" min="0" max="100" data-k="sbr">
+<p class="note">睡著時設 0 就是關掉背光。</p></div>
+</section>
+<section class="pane" id="p3" data-t="連線與更新" data-i="📶">
+<div class="card"><h2 data-i="📶" data-n="WiFi">WiFi</h2>
+<p class="note">在宿舍：把筆電的「行動熱點」打開，頻段選 <b>2.4 GHz</b>（ESP32 只能連 2.4 GHz），再從下面選它。</p>
+<button class="btn" id="scan">掃描附近的 WiFi</button>
+<div id="nets"></div>
+<input type="text" id="ssid" placeholder="WiFi 名稱" autocomplete="off">
+<input type="password" id="pass" placeholder="WiFi 密碼">
+<button class="btn main" id="savewifi">儲存並連線</button>
+<p class="note" id="wifimsg"></p></div>
+
+<div class="card"><h2 data-i="🔌" data-n="開機">開機預設連線方式</h2>
+<div class="seg" data-seg="mode"><button data-v="0">USB 有線</button><button data-v="1">WiFi</button></div>
+<p class="note">開機選單會先停在這個選項，8 秒沒按按鈕就用它。</p>
+<button class="btn" id="reboot">重新開機</button></div>
+
 
 <div class="card" id="appCard" style="display:none"><h2 data-i="💻" data-n="電腦端">電腦端（ClaudeMeter App）</h2>
 <div class="stat" id="appStat">讀取中…</div>
@@ -235,89 +338,6 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <p class="note" id="flMsg"></p>
 <div id="flTail" class="note" style="font-family:Consolas,monospace;white-space:pre-wrap"></div></div>
 
-<div class="card"><h2 data-i="📊" data-n="狀態">狀態</h2><div class="stat" id="stat">讀取中…</div>
-<div class="seg" style="margin-top:10px"><button class="btn mirrorBtn" type="button">📺 即時畫面</button></div>
-<div class="seg" style="margin-top:10px"><button data-pg="0">第 1 頁</button><button data-pg="1">第 2 頁</button><button data-pg="2">第 3 頁</button><button data-pg="3">第 4 頁（系統）</button><button data-pg="4" id="pg5" style="display:none">第 5 頁（排行榜）</button><button data-pg="5" id="pg6" style="display:none">第 6 頁（電腦效能）</button></div></div>
-
-<div class="card" id="lbCard"><h2 data-i="🏆" data-n="排行榜">排行榜（跟室友的顯示器連動）</h2>
-<div class="lb" id="lbList"><div class="lbe">讀取中…</div></div>
-<p class="note" id="lbNote"></p>
-<div id="lbSet" style="display:none">
-<div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
-<div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
-<div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 302寢" autocomplete="off">
-<div class="row"><label>跨網路（朋友不在同一個 WiFi 也能比）</label></div><div class="seg" id="lbNet"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
-<p class="note" id="lbNetSt"></p>
-<div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
-<div class="row"><label>找不到室友？手動填他們電腦的 IP（逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
-<button class="btn main" id="lbSave" type="button">儲存</button>
-<p class="note">打開後，這台電腦每 5 秒在<b>同一個網路</b>（同一個 WiFi、路由器或手機熱點）廣播一次：暱稱、5 小時 %、每週 %、今天的 token、是不是正在用。<b>不會</b>送出專案名稱、對話內容或登入資料。每個人都要在自己的 App 打開，互相才看得到；<b>跨網路</b>改成每 15 秒經過免費的公開中繼站（broker.emqx.io）交換，一定要設群組密語，內容用密語加密，中繼站只看得到亂碼，朋友填一樣的密語就會出現在同一張榜上；顯示器會多一頁「排行榜」，按按鈕就切得到。<br>第一次打開時 Windows 可能跳出防火牆視窗，請按「允許」（私人網路）。學校、宿舍的 WiFi 常常擋住裝置互連：廣播找不到人時，填上室友電腦的 IP 再試；還是不行就大家連同一支手機的熱點。<span id="lbMyIp"></span></p></div></div>
-
-<div class="card"><h2 data-i="🔤" data-n="字型">字型</h2>
-<div class="seg" data-seg="fst"><button data-v="0">預設</button><button data-v="1">像素風</button><button data-v="2">7 段 LCD</button><button data-v="3">打字機</button><button data-v="4">圓潤</button><button data-v="5">科幻</button></div>
-<div class="row"><label>套用到</label></div>
-<div class="seg" data-seg="fsc"><button data-v="0">只換大數字</button><button data-v="1">全部文字</button></div>
-<p class="note">換了以後比原本寬的字會自動縮小一號，版面不會被撐開。7 段 LCD 只有數字，英文維持原本的字；7 段和科幻的小字也維持原本的（太小看不清楚）。</p></div>
-
-<div class="card"><h2 data-i="🕹️" data-n="錶盤">第 1 頁錶盤主題</h2>
-<div class="seg" data-seg="dial"><button data-v="0">📊 經典</button><button data-v="1">⏲️ 指針</button><button data-v="2">⭕ 圓環</button><button data-v="3">👾 像素風</button><button data-v="4">📻 復古 VU</button><button data-v="5">🔢 極簡大字</button></div>
-<p class="note">點下去螢幕會跳到第 1 頁，指針從 0 掃上來。指針和 VU 表有彈簧阻尼，用量變化時會甩一下再停住；圓環外圈是 5 小時、內圈是每週；像素風的 HP 血條是「還剩多少」。</p></div>
-
-<div class="card"><h2 data-i="🧩" data-n="版面">第 3 頁版面</h2>
-<div class="seg" data-seg="p3"><button data-v="0">原本</button><button data-v="1">A 倒數</button><button data-v="2">B 圓環</button><button data-v="3">C1 上下兩條</button><button data-v="4">C2 兩張卡</button></div>
-<p class="note">點下去螢幕會自動跳到第 3 頁，馬上看得到效果。</p></div>
-
-<div class="card"><h2 data-i="🎬" data-n="轉場">換頁轉場</h2>
-<div class="seg" data-seg="trans"><button data-v="0">無</button><button data-v="1">推移</button><button data-v="2">往上推</button><button data-v="3">滑入覆蓋</button><button data-v="4">淡入淡出</button><button data-v="5">百葉窗</button><button data-v="6">像素溶解</button><button data-v="7">圓形展開</button><button data-v="8">CRT 關機</button><button data-v="9">隨機</button></div>
-<div class="row"><label>轉場時間</label><b id="v_tms"></b></div><input type="range" min="120" max="1500" step="20" data-k="tms">
-<p class="note">選了螢幕會自動換一頁給你看。CRT 關機會用兩倍時間（先關再開）。</p></div>
-
-<div class="card"><h2 data-i="🦊" data-n="吉祥物">吉祥物位置和大小</h2>
-<div class="row"><label>大小</label><b id="v_zoom"></b></div><input type="range" min="80" max="160" step="5" data-k="zoom">
-<div class="row"><label>左右位置</label><b id="v_cx"></b></div><input type="range" min="108" max="152" data-k="cx">
-<div class="row"><label>上下位置（正數往下）</label><b id="v_oy"></b></div><input type="range" min="-24" max="24" data-k="oy">
-<p class="note">往下太多會壓到下面的文字，往上會被橘色標題列切掉；縮小一點就有更多空間可以移。</p>
-<div class="row"><label>花樣什麼時候換</label></div><div class="seg" data-seg="vsw"><button data-v="1">按按鈕換頁時</button><button data-v="0">隨機</button></div>
-<div id="vchBox"><div class="row"><label>隨機換花樣的機率</label><b id="v_vch"></b></div><input type="range" min="0" max="100" step="5" data-k="vch"></div></div>
-
-<div class="card"><h2 data-i="🎞️" data-n="GIF">吉祥物動作（換成自己的 GIF）</h2>
-<div class="seg" style="margin:4px 0 8px"><button class="btn mirrorBtn" type="button">📺 打開即時畫面</button></div>
-<p class="note">點欄位選圖，或直接把 GIF 拖進去：螢幕會先<b>試播</b>，用 ◀ ▶ ▲ ▼ 調位置、－ ＋ 調大小，滿意按「儲存」才換上，按「取消」就回到原本的。轉檔在這個網頁裡做好再傳給顯示器，背景會自動去掉，頭上的特效（例如 zzz）會留著。每個動作最多 3 段：<b>主動作</b>平常播，<b>花樣 2、3</b> 偶爾出現。整個動作都空著就用小橘狐。</p>
-<div class="row"><label>PNG / JPG 這種靜態圖：一張圖由左到右切成幾格</label><select id="strip"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select></div>
-<div id="slotBox"></div>
-<p class="note" id="fsInfo"></p></div>
-
-<div class="card"><h2 data-i="☀️" data-n="亮度">亮度</h2>
-<div class="row"><label>平常亮度</label><b id="v_bri"></b></div><input type="range" min="1" max="100" data-k="bri">
-<div class="row"><label>吉祥物睡著時</label><b id="v_sbr"></b></div><input type="range" min="0" max="100" data-k="sbr">
-<p class="note">睡著時設 0 就是關掉背光。</p></div>
-
-<div class="card"><h2 data-i="🎨" data-n="畫質">畫質</h2>
-<div class="row"><label>飽和度</label><b id="v_sat"></b></div><input type="range" min="50" max="250" step="5" data-k="sat">
-<div class="row"><label>對比</label><b id="v_con"></b></div><input type="range" min="70" max="180" step="5" data-k="con">
-<div class="row"><label>面板 Gamma 曲線</label></div><div class="seg" data-seg="gam"><button data-v="0">預設</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div>
-<div class="row"><label>背景</label></div><div class="seg" data-seg="blk"><button data-v="1">純黑</button><button data-v="0">深灰</button></div></div>
-
-<div class="card"><h2 data-i="🧠" data-n="行為">行為</h2>
-<div class="row"><label>用量到多少會緊張</label><b id="v_wpct"></b></div><input type="range" min="50" max="100" data-k="wpct">
-<div class="row"><label>哪幾頁會緊張</label></div>
-<div class="chk"><label><input type="checkbox" data-wp="0">第 1 頁</label><label><input type="checkbox" data-wp="1">第 2 頁</label><label><input type="checkbox" data-wp="2">第 3 頁</label><label><input type="checkbox" data-wp="3">第 4 頁</label><label><input type="checkbox" data-wp="4">第 5 頁</label><label><input type="checkbox" data-wp="5">第 6 頁</label></div>
-<div class="row"><label>閒置多久休眠（吉祥物睡覺＋螢幕變暗）</label><b id="v_slp"></b></div><input type="range" min="1" max="60" data-k="slp">
-<div class="row"><label>暗屏時按一下按鈕，亮多久</label><b id="v_wake"></b></div><input type="range" min="5" max="300" step="5" data-k="wake">
-<p class="note">螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。</p>
-<div class="row"><label>用量衝到 100% 時跳 GAME OVER</label></div>
-<div class="seg" data-seg="gov"><button data-v="1">開</button><button data-v="0">關</button><button class="btn" id="goTest" type="button">現在試一次</button></div>
-<div class="row"><label>畫面方向</label></div><div class="seg" data-seg="rot"><button data-v="1">正常</button><button data-v="3">上下顛倒</button></div></div>
-
-<div class="card"><h2 data-i="📶" data-n="WiFi">WiFi</h2>
-<p class="note">在宿舍：把筆電的「行動熱點」打開，頻段選 <b>2.4 GHz</b>（ESP32 只能連 2.4 GHz），再從下面選它。</p>
-<button class="btn" id="scan">掃描附近的 WiFi</button>
-<div id="nets"></div>
-<input type="text" id="ssid" placeholder="WiFi 名稱" autocomplete="off">
-<input type="password" id="pass" placeholder="WiFi 密碼">
-<button class="btn main" id="savewifi">儲存並連線</button>
-<p class="note" id="wifimsg"></p></div>
-
 <div class="card" id="otaCard"><h2 data-i="📡" data-n="OTA">韌體更新（不用插線）</h2>
 <p class="note">選 GitHub Releases 下載的 <b>claude_meter_vX.bin</b>（不是 _full.bin），或 App 編譯輸出在 firmware 資料夾的同名檔案。用 Arduino IDE 的話：<b>草稿碼 → 匯出已編譯的二進位檔</b>，選 build 資料夾裡的 <b>claude_meter.ino.bin</b>。不要選 bootloader、partitions、merged、_full 那幾個。</p>
 <p class="note warn" id="otaWarn" style="display:none">目前的 Partition Scheme 沒有更新用的空間：先用 USB 燒一次，Tools → Partition Scheme 選「Default 4MB with spiffs」。</p>
@@ -325,12 +345,8 @@ main{padding:4px 10px calc(90px + env(safe-area-inset-bottom))}
 <button class="btn main" id="otaBtn">選擇 .bin 並更新</button>
 <div class="prog" id="otaProg" style="display:none"><i></i></div>
 <p class="note" id="otaMsg"></p></div>
-
-<div class="card"><h2 data-i="🔌" data-n="開機">開機預設連線方式</h2>
-<div class="seg" data-seg="mode"><button data-v="0">USB 有線</button><button data-v="1">WiFi</button></div>
-<p class="note">開機選單會先停在這個選項，8 秒沒按按鈕就用它。</p>
-<button class="btn" id="reboot">重新開機</button></div>
-</main>
+</section>
+</main></div>
 <div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mfps"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
 <div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
@@ -387,7 +403,7 @@ const EN={
 // 亮度、畫質、行為
 '亮度':'Brightness','平常亮度':'Normal brightness','吉祥物睡著時':'While the mascot sleeps','睡著時設 0 就是關掉背光。':'0 while sleeping turns the backlight off.',
 '畫質':'Picture','飽和度':'Saturation','對比':'Contrast','面板 Gamma 曲線':'Panel gamma curve','背景':'Background','純黑':'Pure black','深灰':'Dark gray',
-'行為':'Behavior','用量到多少會緊張':'Get worried at usage','哪幾頁會緊張':'Pages that show worry','閒置多久休眠（吉祥物睡覺＋螢幕變暗）':'Sleep after idle (mascot sleeps + screen dims)','暗屏時按一下按鈕，亮多久':'Wake time after a button press while dim',
+'行為':'Behavior','總覽':'Overview','螢幕外觀':'Display','連線與更新':'Connection','畫面樣式':'Screen style','亮度和畫質':'Brightness & picture','情緒和睡覺':'Mood & sleep','用量到多少會緊張':'Get worried at usage','哪幾頁會緊張':'Pages that show worry','閒置多久休眠（吉祥物睡覺＋螢幕變暗）':'Sleep after idle (mascot sleeps + screen dims)','暗屏時按一下按鈕，亮多久':'Wake time after a button press while dim',
 '螢幕暗著（吉祥物睡覺、電腦沒開也是）時，按一下只會把螢幕叫亮，不會換頁；亮著的時候再按才換頁。':'While the screen is dim (mascot asleep or PC off), a press only wakes it up without changing pages; press again while it\'s lit to change pages.',
 '用量衝到 100% 時跳 GAME OVER':'Show GAME OVER when usage hits 100%','現在試一次':'Try it now','畫面方向':'Orientation','正常':'Normal','上下顛倒':'Upside down',
 // WiFi
@@ -1269,21 +1285,32 @@ qa('.row b').forEach(b=>mo.observe(b,{childList:true,characterData:true,subtree:
 // 按鈕波紋
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('.seg button,.btn,.tbar button');if(!b||b.disabled||calm)return;const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height),s=document.createElement('span');s.className='rip';s.style.cssText='width:'+d+'px;height:'+d+'px;left:'+(e.clientX-r.left-d/2)+'px;top:'+(e.clientY-r.top-d/2)+'px';b.appendChild(s);setTimeout(()=>s.remove(),650)});
 // 卡片捲到才淡入
-const cards=qa('main>.card');
+const cards=qa('main .card');
 if('IntersectionObserver' in window&&!calm){
-  const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const c=en.target;setTimeout(()=>c.classList.remove('rv'),c.dataset.d||0);io.unobserve(c)}}),{threshold:.06});
-  let k=0;cards.forEach(c=>{const r=c.getBoundingClientRect();if(r.top<innerHeight)c.dataset.d=60*k++;c.classList.add('rv');io.observe(c)})}
-// 快速跳轉列：從每張卡片的標題產生
-const nav=q('#jump'),links=cards.map((c,i)=>{const h=c.querySelector('h2');c.id=c.id||'sec'+i;const a=document.createElement('a');a.href='#'+c.id;a.textContent=h.dataset.n||h.textContent;nav.appendChild(a);return a});
+  var io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const c=en.target;setTimeout(()=>c.classList.remove('rv'),c.dataset.d||0);io.unobserve(c)}}),{threshold:.06});
+  cards.forEach(c=>{c.classList.add('rv');io.observe(c)})}
+// 分組：電腦上是左邊側欄（展開目前這組的卡片清單），手機上是上方一排
+const nav=q('#jump'),panes=qa('.pane'),subs=[];
+const grps=panes.map((p,i)=>{const g=document.createElement('div');g.className='grp';
+  g.innerHTML='<a class="tab" href="#'+p.id+'"><i>'+p.dataset.i+'</i><span>'+p.dataset.t+'</span></a><div class="subs"></div>';
+  [...p.querySelectorAll('.card')].forEach((c,k)=>{c.id=c.id||p.id+'c'+k;const a=document.createElement('a');a.href='#'+c.id;a.textContent=c.querySelector('h2').dataset.n;a.dataset.c=c.id;g.lastChild.appendChild(a);subs.push([a,c,i])});
+  nav.appendChild(g);return g});
+let cur=-1;
+function show(i,keep){if(i===cur)return;cur=i;panes.forEach((p,k)=>p.classList.toggle('on',k===i));grps.forEach((g,k)=>g.classList.toggle('on',k===i));
+  [...panes[i].querySelectorAll('.card.rv')].forEach((c,k)=>c.dataset.d=50*k);
+  try{localStorage.cmTab=i}catch(e){}if(!keep)scrollTo({top:0});tick()}
+nav.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const i=grps.indexOf(a.closest('.grp'));
+  if(a.dataset.c){show(i,1);q('#'+a.dataset.c).scrollIntoView({behavior:calm?'auto':'smooth'})}else if(i===cur)scrollTo({top:0,behavior:calm?'auto':'smooth'});else show(i)});
 function tick(){
-  cards.forEach((c,i)=>links[i].style.display=c.offsetParent?'':'none');
   qa('input[type=range]').forEach(fill);
-  const y=scrollY+130;let on=-1;cards.forEach((c,i)=>{if(c.offsetParent&&c.offsetTop<=y)on=i});
-  if(innerHeight+scrollY>=document.body.scrollHeight-4)on=cards.length-1-[...cards].reverse().findIndex(c=>c.offsetParent);
-  links.forEach((a,i)=>{const was=a.classList.contains('on');a.classList.toggle('on',i===on);if(i===on&&!was&&nav.scrollWidth>nav.clientWidth)nav.scrollTo({left:a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2,behavior:calm?'auto':'smooth'})});
+  const y=scrollY+150;let on=null;
+  subs.forEach(([a,c,i])=>{const vis=c.style.display!=='none';a.style.display=vis?'':'none';if(i===cur&&vis&&c.offsetTop<=y)on=a});
+  if(!on){const f=subs.find(([a,c,i])=>i===cur&&c.style.display!=='none');on=f&&f[0]}
+  subs.forEach(([a])=>a.classList.toggle('on',a===on));
   q('#totop').classList.toggle('show',scrollY>600)}
 let tq=0;addEventListener('scroll',()=>{if(!tq){tq=1;requestAnimationFrame(()=>{tq=0;tick()})}},{passive:true});
-setInterval(tick,600);tick();
+setInterval(tick,600);
+{let t=0;try{t=+(localStorage.cmTab||0)}catch(e){}const h=location.hash&&q(location.hash);if(h){const p=h.closest('.pane');if(p)t=panes.indexOf(p)}show(t>=0&&t<panes.length?t:0,1)}
 const hh=()=>document.documentElement.style.setProperty('--hh',q('header').offsetHeight+'px');addEventListener('resize',hh);addEventListener('cm-lang',()=>setTimeout(hh));hh();
 q('#totop').addEventListener('click',()=>scrollTo({top:0,behavior:calm?'auto':'smooth'}));
 }
