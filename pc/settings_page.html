@@ -137,11 +137,11 @@ input[type=text],input[type=password]{width:100%}
 .tbar{display:none;gap:4px;justify-content:center;margin-top:6px}.slot.trial .tbar{display:flex}
 .tbar button{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;background:var(--card);color:var(--ink)}
 .tbar .ok{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
-#mirror{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:12px;box-shadow:0 24px 64px #0007;animation:popIn .22s var(--ease)}
+#mirror{position:fixed;right:24px;bottom:24px;z-index:21;width:min(340px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:10px;box-shadow:0 16px 48px #0006;animation:popIn .2s var(--ease)}#mirror.drag{box-shadow:0 24px 64px #0008;transition:none}
 #mirror canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px;background:#000}
-#mback{display:none;position:fixed;inset:0;z-index:20;background:#0000008c;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s}#mirror:not([style*="none"])~#mback{display:block}
-@keyframes popIn{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}}
-.mh{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}.mh b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-right:7px;vertical-align:2px}
+
+@keyframes popIn{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.mh{display:flex;gap:8px;align-items:center;margin:-4px -4px 6px;padding:4px;font-size:13px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px}.mh:hover{background:var(--bg2)}#mirror.drag .mh{cursor:grabbing}.mh b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-right:7px;vertical-align:2px}
 .mh span{color:var(--mute);flex:1}
 .mh button{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:6px;width:28px;height:26px;cursor:pointer}.mh button:hover{color:var(--ink)}
 #mnote{font-size:12px;color:var(--warn)}
@@ -196,7 +196,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 .slots{gap:6px}.slot{padding:6px 4px}.slot canvas{width:76px;height:76px}
 .nudge{grid-template-columns:repeat(3,1fr);gap:4px}.slot.has .nudge{display:grid}.nudge button{width:auto;height:32px;font-size:14px}
 .tbar button{padding:7px 10px}
-#mirror{padding:8px}
+#mirror{padding:8px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom))}
 #qrBox{flex-direction:column;text-align:center}
 #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 #totop{bottom:calc(16px + env(safe-area-inset-bottom))}
@@ -349,7 +349,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 </section>
 </main><aside id="side"></aside></div>
 <div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mdfps"></span><span id="mfps" style="flex:none"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
-<div id="mback"></div><div id="toast"></div>
+<div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
 <script>
 // ===== 中文 / English 切換 =====
@@ -1353,7 +1353,16 @@ function place(){if(wide.matches){if(sc.parentNode!==aside)aside.appendChild(sc)
 wide.addEventListener('change',place);place();
 // 即時畫面：畫面中間跳出來，點外面或按 Esc 關掉
 q('#sideBtn').addEventListener('click',()=>cmMir.on()?q('#mclose').click():cmMir.open());
-q('#mback').addEventListener('click',()=>q('#mclose').click());
+// 拖動：按住標題列移動，位置記起來，下次打開在同一個地方
+{const m=q('#mirror'),h=m.querySelector('.mh');let sx=0,sy=0,ox=0,oy=0,id=null;
+  const put=(x,y)=>{const w=m.offsetWidth,ht=m.offsetHeight;x=Math.max(4,Math.min(innerWidth-w-4,x));y=Math.max(4,Math.min(innerHeight-ht-4,y));
+    m.style.left=x+'px';m.style.top=y+'px';m.style.right='auto';m.style.bottom='auto';return[x,y]};
+  h.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=m.getBoundingClientRect();sx=e.clientX;sy=e.clientY;ox=r.left;oy=r.top;id=e.pointerId;h.setPointerCapture(id);m.classList.add('drag')});
+  h.addEventListener('pointermove',e=>{if(e.pointerId===id)put(ox+e.clientX-sx,oy+e.clientY-sy)});
+  const end=e=>{if(e.pointerId!==id)return;id=null;m.classList.remove('drag');try{localStorage.cmMirPos=JSON.stringify([parseFloat(m.style.left),parseFloat(m.style.top)])}catch(e){}};
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  let shown=false;new MutationObserver(()=>{const v=m.style.display!=='none';if(v&&!shown){try{const p=JSON.parse(localStorage.cmMirPos||'null');if(p)requestAnimationFrame(()=>put(p[0],p[1]))}catch(e){}}shown=v}).observe(m,{attributes:true,attributeFilter:['style']});
+  addEventListener('resize',()=>{if(m.style.left&&m.style.left!=='auto')put(parseFloat(m.style.left),parseFloat(m.style.top))})}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&cmMir.on())q('#mclose').click()});
 }
 </script></body></html>
