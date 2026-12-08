@@ -12,6 +12,7 @@ __pycache__/
 pc/app_settings.json
 pc/leaderboard.json
 pc/usage_cache.json
+pc/lifetime.json
 pc/meter_log.txt
 pc/flash_selftest.txt
 pc/webview_data/
