@@ -1188,7 +1188,7 @@ def main(argv=None, stop=None):
             if a.demo:
                 line += demo_board(time.time() - t0)
             else:
-                board.update(usage_for_display(usage), today, bool((projects and projects[0][2]) or ce > 0))
+                board.update(usage_for_display(usage), today, bool((projects and projects[0][2]) or ce > 0), lt)
                 line += board.line()
             while OUTBOX:                                   # App 改的設定（休眠時間、亮度…）
                 line = OUTBOX.popleft() + line

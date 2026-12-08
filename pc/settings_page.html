@@ -139,7 +139,7 @@ input[type=text],input[type=password]{width:100%}
 .tbar .ok{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
 #mirror{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:12px;box-shadow:0 24px 64px #0007;animation:popIn .22s var(--ease)}
 #mirror canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:6px;background:#000}
-#mback{display:none;position:fixed;inset:0;z-index:20;background:#0000008c;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s}#mirror:not([style*="none"])~#mback{display:block}
+#mback{display:none;position:fixed;inset:0;z-index:20;background:#0000008c;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fadeIn .18s}#mirror:not([style*="none"])~#mback,#lbDlg:not([style*="none"])~#mback{display:block}
 @keyframes popIn{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}}
 .mh{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}.mh b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-right:7px;vertical-align:2px}
 .mh span{color:var(--mute);flex:1}
@@ -162,7 +162,13 @@ details.dev[open] summary::before{transform:rotate(45deg)}details.dev summary:ho
 .lbr .rk{grid-row:span 2;font-size:15px;text-align:center;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
 .lbr .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .nm small{color:var(--mute);font-weight:400;margin-left:6px}
 .lbr .eat{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-left:7px;vertical-align:2px}
-.lbr .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.lbr{cursor:pointer;transition:background .15s}.lbr:hover{background:var(--bg2)}
+.lbr .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;display:flex;align-items:center;justify-content:flex-end;gap:6px}.lbr .lch{width:15px;height:15px;color:var(--mute)}
+.dlg{position:fixed;left:50%;top:50%;z-index:21;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line2);border-radius:var(--r);padding:20px;box-shadow:0 24px 64px #0007;animation:popIn .22s var(--ease)}
+.dh{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}.dh>div{flex:1}.dh h2{margin:0 0 2px;font-size:18px}.dh .rkn{font-size:13px;color:var(--mute)}
+.dh button{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:6px;width:30px;height:28px;cursor:pointer}.dh button:hover{color:var(--ink)}
+.lbg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lbg div{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px}.lbg span{display:block;font-size:12.5px;color:var(--mute)}.lbg b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.dlg h4{font-size:13px;font-weight:500;color:var(--mute);margin:18px 0 4px}.dlg .note{margin:0}
 .lbr .bars{grid-column:2/4;display:flex;gap:10px;font-size:12px;color:var(--mute);align-items:center}
 .lbr .bars i{flex:1;height:3px;border-radius:3px;background:var(--bg2);overflow:hidden;display:block}.lbr .bars i b{display:block;height:100%;transition:width .4s var(--ease)}
 .lbe{padding:14px;text-align:center;color:var(--mute)}
@@ -343,7 +349,8 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <p class="note" id="otaMsg"></p></div>
 </section>
 </main><aside id="side"></aside></div>
-<div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mfps"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
+<div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mdfps"></span><span id="mfps" style="flex:none"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
+<div id="lbDlg" class="dlg" style="display:none" role="dialog"><div class="dh"><div><h2></h2><span class="rkn"></span></div><button id="lbX" type="button" title="關閉">✕</button></div><div class="lbg"></div><h4>成就</h4><p class="note">即將推出</p></div>
 <div id="mback"></div><div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
 <script>
@@ -373,7 +380,7 @@ const EN={
 '要更新顯示器的韌體嗎？':'Update the display\'s firmware?','方法：USB 線完整燒錄':'Method: full USB flash','方法：能用 OTA 就用 OTA，不行再用 USB 線完整燒錄':'Method: OTA if possible, otherwise a full USB flash','（會全部清除：WiFi、設定、自訂 GIF）':'(Erases everything: WiFi, settings, custom GIFs)','（WiFi、設定、自訂 GIF 會保留）':'(WiFi, settings and custom GIFs are kept)','大約 30 秒～3 分鐘，過程中不要拔線。':'Takes about 30 s to 3 min. Don\'t unplug the cable.',
 '要編譯目前資料夾裡的程式，然後直接更新顯示器嗎？更新時不要拔電。':'Build the code in this folder and update the display now? Don\'t unplug it during the update.','沒辦法開始':'Couldn\'t start','更新完成！':'Update complete!',
 // 狀態
-'狀態':'Status','排行榜設定':'Leaderboard settings','收起設定':'Hide settings','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
+'狀態':'Status','今天':'Today','總使用量':'Total usage','成就':'Achievements','即將推出':'Coming soon','第':'#','名':'','排行榜設定':'Leaderboard settings','收起設定':'Hide settings','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
 'WiFi':'WiFi','電腦':'PC','正在吃':'Working on','沒有':'Nothing','累計 token':'Total tokens','—（電腦端還沒送）':'— (not sent by the PC yet)','運行時間':'Uptime','畫面':'Screen','記憶體':'Memory','韌體':'Firmware','未連線':'Not connected','還沒連過':'Never connected','沒有連上':'Not connected',
 '連不上顯示器':'Can\'t reach the display','看螢幕！':'Look at the screen!',
 // 字型
@@ -874,12 +881,12 @@ function render(s){
   const pgm=s.pgm!=null?s.pgm:(s.np>4?31:15);              // 哪幾頁有出現（舊韌體沒有 pgm）
   $('#pg5').style.display=pgm>>4&1?'':'none';$('#pg6').style.display=pgm>>5&1?'':'none';
   $('#vchBox').style.display=s.vsw?'none':'';
-  $('#otaWarn').style.display=s.ota?'none':'';
+  $('#otaWarn').style.display=s.ota?'none':'';$('#mdfps').textContent=s.fps?T('顯示器')+' '+s.fps+' fps':'';
   const pc=s.pc?'已連線':(s.age?'離線（'+s.age+' 秒前）':'還沒連過');
   $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）<br><small>'+sig(s)+'</small>':(s.ap?'設定熱點 '+esc(s.apName):sig(s)),'電腦',pc,
-    '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—','正在吃',s.proj?esc(s.proj):'沒有',
+    '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—',
     '累計 token',s.lt?big(s.lt):'—（電腦端還沒送）','GAME OVER',(s.goc||0)+' 次',
-    '運行時間',dur(s.up||0),'畫面',s.fps+' fps','記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
+    '運行時間',dur(s.up||0),'記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
 }
 $$('input[type=range]').forEach(r=>r.addEventListener('input',()=>{const k=r.dataset.k;$('#v_'+k).textContent=(k==='oy'&&r.value>0?'+':'')+r.value+T(unit[k]);set(k,r.value)}));
 $$('[data-seg]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)set(g.dataset.seg,b.dataset.v)}));
@@ -1111,19 +1118,27 @@ const LBK=['u5','uw','td'];
 let lbCfg=null,lbDirty=false;
 const lbCol=p=>p<60?'var(--ink2)':p<85?'var(--warn)':'var(--bad)';
 function lbBar(lbl,v){return '<span>'+lbl+'</span><i><b style="width:'+(v==null||v<0?0:v)+'%;background:'+lbCol(v||0)+'"></b></i><span>'+(v==null||v<0?'--':Math.round(v)+'%')+'</span>'}
+let lbRows=[];
 function lbRender(rows,sortKey,on,n){
-  const box=$('#lbList');
+  const box=$('#lbList');lbRows=rows||[];
   if(!on){box.innerHTML='<div class="lbe">'+(APP?'還沒加入：按「排行榜設定」打開':'電腦端還沒打開排行榜（在 ClaudeMeter App 的「排行榜」打開）')+'</div>';return}
   box.innerHTML=rows.map(r=>{const v=sortKey==='td'?big(r.td||0):(r[sortKey]==null||r[sortKey]<0?'--':Math.round(r[sortKey])+'%');
-    return '<div class="lbr'+(r.me?' me':'')+'"><div class="rk">'+r.rank+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?'<small>跨網路</small>':'')+'</div><div class="v">'+v+'</div>'+
+    return '<div class="lbr'+(r.me?' me':'')+'" data-i="'+(r.rank-1)+'" role="button" tabindex="0"><div class="rk">'+r.rank+'</div><div class="nm">'+esc(r.name||r.screen||'?')+(r.me?'<small>你</small>':'')+(r.eat?'<span class="eat" title="正在用"></span>':'')+(r.via==='net'?'<small>跨網路</small>':'')+'</div><div class="v">'+v+'<svg class="i lch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></svg></div>'+
     '<div class="bars">'+lbBar('5h',r.u5)+lbBar('週',r.uw)+'<span>今天 '+big(r.td||0)+'</span></div></div>'}).join('')+
     (n<2?'<div class="lbe">正在找同一個網路裡的其他顯示器…</div>':'');
 }
+function lbOpen(r){if(!r)return;const d=$('#lbDlg'),pc=v=>v==null||v<0?'--':Math.round(v)+'%';
+  d.querySelector('h2').textContent=r.name||r.screen||'?';d.querySelector('.rkn').textContent=T('第')+' '+r.rank+' '+T('名');
+  d.querySelector('.lbg').innerHTML=[['5 小時',pc(r.u5)],['每週',pc(r.uw)],['今天',big(r.td||0)],['總使用量',r.lt?big(r.lt):'--']].map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('');
+  d.style.display=''}
+$('#lbList').addEventListener('click',e=>{const x=e.target.closest('.lbr');if(x)lbOpen(lbRows[+x.dataset.i])});
+$('#lbList').addEventListener('keydown',e=>{const x=e.target.closest('.lbr');if(x&&(e.key==='Enter'||e.key===' ')){e.preventDefault();lbOpen(lbRows[+x.dataset.i])}});
+$('#lbX').addEventListener('click',()=>{$('#lbDlg').style.display='none'});
 async function lbTick(){
   try{
     if(APP){
       const j=await api('/app/lb');lbCfg=j;
-      lbRender(j.rows.map(r=>({rank:r.rank,name:r.name||r.screen,screen:r.screen,u5:r.u5,uw:r.uw,td:r.td,me:r.me,eat:r.eat,via:r.via})),j.sort,j.on,j.rows.length);
+      lbRender(j.rows.map(r=>({rank:r.rank,name:r.name||r.screen,screen:r.screen,u5:r.u5,uw:r.uw,td:r.td,lt:r.lt,me:r.me,eat:r.eat,via:r.via})),j.sort,j.on,j.rows.length);
       $$('#lbNet button').forEach(b=>b.classList.toggle('on',b.dataset.v===(j.net?'1':'0')));
       $('#lbNetSt').textContent=j.on&&j.net?j.net_state:'';
       if(!lbDirty){$('#lbName').value=j.name;$('#lbGroup').value=j.group;$('#lbPeers').value=j.peers}
@@ -1340,7 +1355,7 @@ function place(){if(wide.matches){if(sc.parentNode!==aside)aside.appendChild(sc)
 wide.addEventListener('change',place);place();
 // 即時畫面：畫面中間跳出來，點外面或按 Esc 關掉
 q('#sideBtn').addEventListener('click',()=>cmMir.on()?q('#mclose').click():cmMir.open());
-q('#mback').addEventListener('click',()=>q('#mclose').click());
-addEventListener('keydown',e=>{if(e.key==='Escape'&&cmMir.on())q('#mclose').click()});
+q('#mback').addEventListener('click',()=>{if(cmMir.on())q('#mclose').click();q('#lbDlg').style.display='none'});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(cmMir.on())q('#mclose').click();q('#lbDlg').style.display='none'});
 }
 </script></body></html>
