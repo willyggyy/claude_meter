@@ -17,6 +17,12 @@
    - 按 **⚡ 更新韌體**
 4. 燒完顯示器會自己重開機，之後就會開始顯示用量。以後要更新也是按同一顆按鈕。
 
+### 以後怎麼更新
+
+打開 App →「📶 連線與更新」→ **🔄 App 更新**：有新版就按「⬇️ 更新 App」，App 會從 GitHub Releases 下載新的 `ClaudeMeter.exe`、自己換掉再重開（設定和記錄都留著）。新的 exe 裡面附了同一版的韌體，接著在下面的 **⚡ 更新韌體** 按一下，顯示器也就是新版了。App 開著時每 12 小時會自己查一次，右下角小狐狸右鍵也有「檢查 App 新版」。
+
+不用再裝 Python、也不用點 `build_app.bat`（那是改程式的人自己打包用的）。
+
 ### 一顆按鈕，App 自己選方法
 
 | 狀況 | App 用的方法 |
@@ -145,6 +151,7 @@ pc/
   leaderboard.py        排行榜：同一個網路的 ClaudeMeter 用 UDP 互相交換用量、排名次
   lb_internet.py        排行榜跨網路：只用內建模組的迷你 MQTT 用戶端（TLS / WebSocket）＋密語加密
   pcstats.py            讀 CPU / RAM / GPU 使用率和溫度（ctypes，不用 psutil）
+  updater.py            App 自己更新：查 Releases、下載新的 exe、換掉自己再重開
   flasher.py            更新韌體：先試 OTA，不行用 esptool USB 完整燒錄；找序列埠、檢查驅動、組合完整韌體、下載 Releases
   settings_page.html    App 裡的設定頁
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）
@@ -184,8 +191,9 @@ App 用 USB 完整燒錄時寫入 bootloader、分割表、程式，並把 otada
 1. 改 `meter.cpp` 的 `FW_VERSION` 和 `pc/claude_meter_app.pyw` 的 `VERSION`（兩個要一樣；CI 會檢查）
 2. 推到 main，Actions 會編譯韌體、跑燒錄測試、打包 exe（Artifacts 可以下載）
 3. 推 tag（例如 `git tag v1.18 && git push origin v1.18`），自動建立 Release，附上 `ClaudeMeter.exe`、`claude_meter_vX.bin`、`claude_meter_vX_full.bin`
+4. 大家的 App 會在 12 小時內在「App 更新」看到新版（比的是 tag 名稱和 App 的 `VERSION`，所以 tag 要跟 `VERSION` 一樣）
 
-> App 的「GitHub 最新版」用的是不登入的 GitHub API，所以**存放庫要公開**別人才下載得到。存放庫是私人的時候，用「內附」或「選擇檔案」。要改成別的存放庫：在 `pc\app_settings.json` 加 `"fw_repo": "帳號/存放庫"`。
+> App 的「GitHub 最新版」和「App 更新」用的是不登入的 GitHub API，所以**存放庫要公開**別人才下載得到。存放庫是私人的時候，韌體用「內附」或「選擇檔案」；App 更新可以在 `pc\app_settings.json` 加 `"gh_token": "..."`（GitHub 的 fine-grained token，只給這個存放庫的 Contents 讀取權限）。要改成別的存放庫：在 `pc\app_settings.json` 加 `"fw_repo": "帳號/存放庫"`。
 
 ### 測試
 
@@ -195,6 +203,11 @@ python tests/test_flasher.py build/claude_meter.ino.bin build/claude_meter.ino.b
 
 ```
 python tests/test_leaderboard.py
+```
+
+```
+python tests/test_updater.py                               # App 自己更新：假的 GitHub 伺服器
+python tests/test_updater_e2e.py pc/dist/ClaudeMeter.exe   # Windows：拿打包好的 exe 實際跑一次下載、換檔、重開
 ```
 
 兩台「電腦」在本機用不同 UDP port 互相找到、排名、群組密語隔離、壞封包丟掉、送給顯示器的格式；跨網路用 `tests/fake_mqtt.py`（假的中繼站）測 TCP 和 WebSocket 兩種連法、加密、密語不同解不開。

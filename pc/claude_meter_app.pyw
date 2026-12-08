@@ -42,7 +42,7 @@ APP_CFG = BASE / "app_settings.json"
 LOG_FILE = BASE / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
-VERSION = "v1.21"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+VERSION = "v1.22"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
 
 # ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
 LOG_LINES, LOG_LOCK = [], threading.Lock()
@@ -131,10 +131,18 @@ if "--make-icon" in sys.argv:              # build_app.bat 用：產生 exe 的�
 
 
 # ---------------------------------------------------------------- 只能開一個
-def single_instance():
+def single_instance(wait=0):
+    """wait：剛更新完的新 exe 要等舊的關掉（最多 wait 秒）再接手"""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        s.bind(("127.0.0.1", SINGLE_PORT))
+        for i in range(max(1, wait * 4)):
+            try:
+                s.bind(("127.0.0.1", SINGLE_PORT))
+                break
+            except OSError:
+                if i >= wait * 4 - 1:
+                    raise
+                time.sleep(0.25)
         s.listen(2)
         return s
     except OSError:                         # 已經有一個在跑：叫它把視窗打開，自己結束
@@ -309,6 +317,8 @@ class App:
         self.fl = flasher
         self.flasher = flasher.Flasher()
         self.release = {"state": "idle"}
+        self.upd = {"state": "idle", "cur": VERSION}   # App 自己更新（updater.py）
+        self.on_quit = None                             # main() 填：更新完要關掉自己
 
     # ---- 第一次燒錄（USB）：內附韌體 / GitHub 最新版 / 自己選的檔案 ----
     def bundled_fw(self):
@@ -340,6 +350,72 @@ class App:
             except Exception as e:
                 self.release = {"state": "error", "msg": f"連不上 GitHub（{e}）"}
         threading.Thread(target=run, daemon=True).start()
+
+    # ---- App 自己更新：GitHub Releases 的 ClaudeMeter.exe ----
+    def check_update(self, quiet=False):
+        if self.upd.get("state") in ("checking", "downloading", "installing"):
+            return
+        self.upd = {"state": "checking", "cur": VERSION}
+
+        def run():
+            import updater
+            updater.API = self.cfg.get("gh_api") or "https://api.github.com"     # 測試用（tests/test_updater_e2e.py）
+            try:
+                r = updater.latest_app(self.repo(), self.cfg.get("gh_token", ""))
+                st = "new" if updater.newer(r["ver"], VERSION) else "latest"
+                self.upd = dict(r, state=st, cur=VERSION, src=not FROZEN, at=time.time())
+                if st == "new" and not quiet:
+                    print(f"[{datetime.now():%H:%M:%S}] 有新版 App：{r['ver']}（目前 {VERSION}）")
+            except urllib.error.HTTPError as e:
+                why = "還沒有發布任何版本，或存放庫是私人的" if e.code == 404 else f"錯誤 {e.code}"
+                self.upd = {"state": "error", "cur": VERSION, "msg": f"GitHub 找不到 {self.repo()} 的 App（{why}）"}
+            except Exception as e:
+                self.upd = {"state": "error", "cur": VERSION, "msg": f"查不到新版（{e}）"}
+        threading.Thread(target=run, daemon=True).start()
+
+    def start_update(self):
+        if self.upd.get("state") != "new":
+            return False, "沒有可以更新的新版"
+        if not FROZEN:
+            return False, "現在是用原始碼（.pyw）執行：請下載新的原始碼，或改用 ClaudeMeter.exe"
+        info = dict(self.upd)
+        self.upd = dict(info, state="downloading", done=0, total=info.get("size", 0))
+
+        def prog(d, t):
+            self.upd["done"], self.upd["total"] = d, t or self.upd["total"]
+
+        def run():
+            import updater
+            new = BASE / "ClaudeMeter.new.exe"
+            try:
+                print(f"[{datetime.now():%H:%M:%S}] 下載 App {info['ver']}…")
+                updater.download(info["url"], new, self.cfg.get("gh_token", ""), prog)
+                self.upd["state"] = "installing"
+                (BASE / "flash_selftest.txt").unlink(missing_ok=True)
+                # 開自己的 exe 一定要帶 PYINSTALLER_RESET_ENVIRONMENT：不然新的會借用舊的解壓資料夾（跑到舊的程式），
+                # 舊的結束時也刪不掉那個資料夾，會跳出錯誤視窗卡住不關
+                env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+                r = subprocess.run([str(new), "--selftest"], cwd=str(BASE), timeout=90, creationflags=cm_no_window(), env=env)
+                res = (BASE / "flash_selftest.txt")
+                if r.returncode != 0 or not res.exists() or not res.read_text(encoding="utf-8").startswith("OK"):
+                    raise RuntimeError("新的 exe 自我檢查沒通過，先不換（舊的照常用）")
+                updater.swap(BASE, new)
+                print(f"[{datetime.now():%H:%M:%S}] App 已換成 {info['ver']}，重新開啟…")
+                self.upd["state"] = "restarting"
+                subprocess.Popen([str(BASE / updater.EXE), "--updated"] + [a for a in sys.argv[1:] if a == "--headless"],
+                                 cwd=str(BASE), env=env)
+                time.sleep(1.5)                               # 讓網頁拿到「重新開啟中」
+                if self.on_quit:
+                    self.on_quit()
+            except Exception as e:
+                try:
+                    new.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                print(f"[{datetime.now():%H:%M:%S}] App 更新失敗：{e}")
+                self.upd = dict(info, state="error", msg=f"更新失敗：{e}")
+        threading.Thread(target=run, daemon=True).start()
+        return True, ""
 
     def ports_info(self):
         ports = self.fl.list_ports()
@@ -748,6 +824,15 @@ def make_handler(app):
                 if method == "POST" or app.release.get("state") == "idle":
                     app.check_release()
                 return self.j(dict(app.release, repo=app.repo()))
+            if u.path == "/app/update":                    # App 自己更新：GET 看狀態，POST a=check / a=go
+                if method == "POST":
+                    if q.get("a") == "go":
+                        ok, err = app.start_update()
+                        return self.j({"ok": int(ok), "err": err})
+                    app.check_update()
+                elif app.upd.get("state") == "idle":
+                    app.check_update(quiet=True)
+                return self.j(app.upd)
             if u.path == "/app/flash":
                 if method == "POST":
                     src = q.get("src", "bundled")
@@ -808,7 +893,8 @@ def edge_path():
 
 
 def main():
-    listener = single_instance()
+    updated = "--updated" in sys.argv            # App 剛換成新版（updater.py）
+    listener = single_instance(wait=20 if updated else 0)
     extra = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--demo" in sys.argv:
         extra.append("--demo")
@@ -837,8 +923,27 @@ def main():
     worker.start()
     app = App(cm, cfg, worker)
     start_server(app)
+    if FROZEN:
+        import updater
+        def clean():                             # 舊的可能還在收尾：多試幾次再刪 .old.exe
+            for _ in range(30 if updated else 1):
+                updater.cleanup(BASE)
+                if not (BASE / "ClaudeMeter.old.exe").exists():
+                    return
+                time.sleep(2)
+        threading.Thread(target=clean, daemon=True).start()
     print(f"[{datetime.now():%H:%M:%S}] ClaudeMeter {VERSION} 啟動（資料夾：{BASE}）")
     print(f"[{datetime.now():%H:%M:%S}] 設定頁面：{app.url}")
+    if updated:
+        print(f"[{datetime.now():%H:%M:%S}] App 已更新到 {VERSION}。記得到「連線與更新」→「更新韌體」把顯示器也更新")
+
+    def auto_check():                            # 開機 20 秒後查一次新版，之後每 12 小時
+        time.sleep(20)
+        while not worker.stop.is_set():
+            if app.upd.get("state") in ("idle", "latest", "error"):
+                app.check_update()
+            worker.stop.wait(12 * 3600)
+    threading.Thread(target=auto_check, daemon=True).start()
 
     quit_ev = threading.Event()
     win = [None]
@@ -870,6 +975,11 @@ def main():
             except Exception:
                 pass
 
+    def quit_for_update():
+        quit_app()
+        threading.Timer(5, lambda: os._exit(0)).start()   # 保險：視窗卡住也一定要讓出位置給新版
+    app.on_quit = quit_for_update
+
     # 第二次開啟（雙擊 exe）：把視窗叫出來
     def listen():
         while True:
@@ -891,6 +1001,7 @@ def main():
                 pystray.MenuItem("打開視窗", lambda: show_window(), default=True),
                 pystray.MenuItem("用瀏覽器打開", lambda: webbrowser.open(app.url)),
                 pystray.MenuItem("立即更新用量", lambda: app.action("poll")),
+                pystray.MenuItem("檢查 App 新版", lambda: (app.check_update(), show_window())),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("結束", lambda: quit_app()),
             ))
