@@ -42,7 +42,7 @@ APP_CFG = BASE / "app_settings.json"
 LOG_FILE = BASE / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
-VERSION = "v1.18"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+VERSION = "v1.21"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
 
 # ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
 LOG_LINES, LOG_LOCK = [], threading.Lock()
@@ -148,7 +148,7 @@ def single_instance():
 
 
 # ---------------------------------------------------------------- App 設定
-DEFAULT_CFG = {"autostart": True, "usage_fast": 60, "usage_every": 300, "first_run": True}
+DEFAULT_CFG = {"autostart": True, "usage_fast": 60, "usage_every": 300, "first_run": True, "pc_stats": True}
 
 
 def load_cfg():
@@ -207,6 +207,8 @@ class Worker:
     def start(self):
         self.stop = threading.Event()
         args = ["--usage-fast", str(self.cfg["usage_fast"]), "--usage-every", str(self.cfg["usage_every"])] + self.extra
+        if not self.cfg.get("pc_stats", True):
+            args.append("--no-pcstats")
         stop = self.stop
 
         def run():
@@ -246,7 +248,7 @@ def parse_multipart(body, ctype):
 
 
 # ---------------------------------------------------------------- 編譯韌體：用 Arduino IDE 內建的編譯器（你電腦上的 TFT_eSPI 設定）
-SKETCH_FILES = ["claude_meter.ino", "meter.cpp", "web_page.h", "fox_sprites.h", "fonts_gen.h"]
+SKETCH_FILES = ["claude_meter.ino", "meter.cpp", "web_page.h", "fox_sprites.h", "fonts_gen.h", "pc_stats.h"]
 FQBN = "esp32:esp32:esp32:PartitionScheme=default"       # ESP32 Dev Module、Default 4MB with spiffs（有 OTA）
 
 
@@ -624,10 +626,16 @@ class App:
             mode = "使用中" if iv and iv < self.cfg["usage_every"] else "閒置"
             nxt = (f"{left // 60} 分 {left % 60} 秒後" if left >= 60 else f"{left} 秒後") + f"（{mode}，每 {iv} 秒）"
             if S.get("blocked"):
-                nxt += "　被限流，等一下"
+                nxt += "　被限流（可以按「立即更新用量」試一次）"
+        u = S.get("usage") or {}
+        age = int(now - u["at"]) if u.get("at") else 0
+        if age >= 120:                                  # 數字不是剛拿到的：講清楚是多久以前的
+            nxt += f"　目前數字是 {age // 60} 分鐘前的"
         return {"app": 1, "ver": VERSION, "link": link, "usage": S.get("usage"), "projects": S.get("projects") or [],
                 "ce": S.get("ce") or 0, "lt": S.get("lt"), "lt_ready": S.get("lt_ready"), "login": login, "next": nxt,
-                "cfg": {"usage_fast": self.cfg["usage_fast"], "autostart": bool(self.cfg.get("autostart"))}, "url": self.url}
+                "cfg": {"usage_fast": self.cfg["usage_fast"], "autostart": bool(self.cfg.get("autostart")),
+                        "pc_stats": bool(self.cfg.get("pc_stats", True))},
+                "pc": S.get("pc") or {}, "url": self.url}
 
     def set_cfg(self, q):
         if "usage_fast" in q:
@@ -635,6 +643,16 @@ class App:
             if v != self.cfg["usage_fast"]:
                 self.cfg["usage_fast"] = v
                 save_cfg(self.cfg)
+                if self.restart_timer:
+                    self.restart_timer.cancel()
+                self.restart_timer = threading.Timer(1.0, self.worker.restart)
+                self.restart_timer.start()
+        if "pc_stats" in q:
+            on = q["pc_stats"] == "1"
+            if on != bool(self.cfg.get("pc_stats", True)):
+                self.cfg["pc_stats"] = on
+                save_cfg(self.cfg)
+                print(f"[{datetime.now():%H:%M:%S}] 電腦效能（第 6 頁）：{'開' if on else '關'}")
                 if self.restart_timer:
                     self.restart_timer.cancel()
                 self.restart_timer = threading.Timer(1.0, self.worker.restart)
@@ -745,6 +763,12 @@ def make_handler(app):
             if u.path == "/app/set":
                 app.set_cfg(q)
                 return self.j({"ok": 1})
+            if u.path == "/app/lb":                        # 排行榜：GET 看名單，POST 改設定
+                import leaderboard
+                board = leaderboard.get_board(app.cm.BASE)
+                if method == "POST":
+                    board.set_cfg({k: v[0] for k, v in urllib.parse.parse_qs(u.query, keep_blank_values=True).items()})
+                return self.j(board.status())
             if u.path == "/app/do":
                 app.action(q.get("a", ""))
                 return self.j({"ok": 1})
@@ -879,7 +903,15 @@ def main():
         last = None
         while not quit_ev.wait(3):
             u = cm.STATUS.get("usage")
-            if not (tray[0] and u):
+            if not tray[0]:
+                continue
+            if not u:                         # 太久沒拿到新用量：不要一直顯示舊數字
+                if last != "none":
+                    last = "none"
+                    try:
+                        tray[0].title = "Claude 用量：目前沒有最新資料"
+                    except Exception:
+                        pass
                 continue
             try:
                 tray[0].title = f"Claude 5 小時 {u['u5']:.0f}%　每週 {u['uw']:.0f}%"

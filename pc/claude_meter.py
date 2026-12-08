@@ -43,6 +43,9 @@ try:
 except ImportError:
     sys.exit("缺少 pyserial，請先執行：pip install pyserial")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pcstats  # noqa: E402  電腦效能（第 6 頁），只用系統內建的東西，不用另外安裝
+
 # 打包成 exe 時，設定檔和快取放在 exe 旁邊
 BASE = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # Windows：叫 Claude Code 時不要跳出黑色視窗
@@ -587,7 +590,32 @@ def fetch_usage(token):
     return {
         "u5": float(five.get("utilization") or 0), "r5": iso_to_epoch(five.get("resets_at")),
         "uw": float(week.get("utilization") or 0), "rw": iso_to_epoch(week.get("resets_at")),
+        "at": int(time.time()),          # 這筆數字是什麼時候拿到的（判斷是不是過期的舊資料）
     }
+
+
+FLOOR_FORGET = 6 * 3600  # 被限流後放慢的快速間隔，6 小時後就忘掉（以前會永遠卡在最慢）
+ACTIVE_HOLD = 10 * 60    # 偵測到用量增加（App／網頁版在聊）後，10 分鐘內都用快速間隔（以前只有 3 分鐘）
+MANUAL_MIN_GAP = 30      # 手動「立即更新」最短間隔（秒）
+STALE_AFTER = 30 * 60   # 超過 30 分鐘沒拿到新的用量：螢幕改顯示「--」，不再顯示舊數字
+
+
+def usage_for_display(usage, now=None):
+    """把要送到螢幕的用量整理成「現在還成立」的數字：
+    - 5 小時 / 每週區間的重設時間已經過了：那一格歸零（舊區間的 81% 已經不算了）
+    - 太久沒拿到新資料（電腦睡眠、登入過期、斷網）：回傳 None，螢幕顯示「--」
+    （v1.18 以前會一直顯示最後一次拿到的數字，筆電睡一覺起來就會卡在舊的 81%）"""
+    if not usage:
+        return None
+    now = now or time.time()
+    if now - usage.get("at", 0) > STALE_AFTER:
+        return None
+    u = dict(usage)
+    if u.get("r5") and u["r5"] <= now:
+        u["u5"], u["r5"] = 0.0, 0
+    if u.get("rw") and u["rw"] <= now:
+        u["uw"], u["rw"] = 0.0, 0
+    return u
 
 
 # ---------------------------------------------------------------- 專案紀錄掃描
@@ -768,6 +796,7 @@ def build_line(usage, projects, today, ce=0, lt=None):
     parts = [f"t={now}", f"tz={tz}", f"td={today}", f"ce={ce}"]
     if lt:
         parts.append(f"lt={lt}")
+    usage = usage_for_display(usage)
     if usage:
         parts += ["ok=1", f"u5={usage['u5']:.1f}", f"r5={usage['r5']}", f"uw={usage['uw']:.1f}", f"rw={usage['rw']}"]
     else:
@@ -778,11 +807,22 @@ def build_line(usage, projects, today, ce=0, lt=None):
 
 def demo_data(t):
     u5 = 50 + 45 * math.sin(t / 40)
-    usage = {"u5": max(0, u5), "r5": int(time.time()) + 6200, "uw": 18 + 10 * math.sin(t / 200), "rw": int(time.time()) + 3 * 86400}
+    usage = {"u5": max(0, u5), "r5": int(time.time()) + 6200, "uw": 18 + 10 * math.sin(t / 200), "rw": int(time.time()) + 3 * 86400, "at": int(time.time())}
     phase = int(t / 30) % 3
     projects = [] if phase == 0 else [("esp32-meter", "sonnet", 2400 + int(600 * math.sin(t)))] if phase == 1 else \
         [("my-website", "opus", 5100), ("esp32-meter", "sonnet", 2400), ("data-script", "haiku", 600)]
     return usage, projects, 1_240_000 + int(t * 50)
+
+
+def demo_board(t):
+    """展示模式：假裝有三個室友，看得到排行榜長什麼樣子"""
+    me5 = 50 + 45 * math.sin(t / 40)
+    rows = [("Willy", me5, 18 + 10 * math.sin(t / 200), 1_240_000 + int(t * 50), 1),
+            ("Alex", 72 + 20 * math.sin(t / 55), 61, 3_400_000, 2), ("Mei", 35, 22, 820_000, 0),
+            ("Jun", 88 + 10 * math.sin(t / 30), 93, 5_100_000, 2)]
+    rows.sort(key=lambda r: -r[1])
+    return "L s=0 n=4 r=" + ";".join(f"{i + 1},{n},{int(round(a))},{int(round(b))},{c},{f}"
+                                     for i, (n, a, b, c, f) in enumerate(rows)) + "\n"
 
 
 def main(argv=None, stop=None):
@@ -798,6 +838,7 @@ def main(argv=None, stop=None):
     ap.add_argument("--no-auto-renew", action="store_true", help="登入過期時不要自動叫 Claude Code 跑一句話續期")
     ap.add_argument("--no-usb", action="store_true", help="不用 USB，只用 WiFi")
     ap.add_argument("--no-wifi", action="store_true", help="不用 WiFi，只用 USB")
+    ap.add_argument("--no-pcstats", action="store_true", help="不要送電腦效能（CPU / RAM / GPU）到第 6 頁")
     a = ap.parse_args(argv)
 
     if a.diagnose:
@@ -860,11 +901,15 @@ def main(argv=None, stop=None):
     last_call = cache.get("last_call", 0)
     hold_until = cache.get("blocked_until", 0)          # 被限流或出錯時，這之前都不問
     fast_floor = cache.get("fast_floor", 0)              # 曾經被限流：快速模式不要比這個更快
+    if fast_floor and time.time() - cache.get("fast_floor_at", 0) > FLOOR_FORGET:
+        fast_floor = 0                                   # 很久以前的限流：忘掉，恢復設定的快速間隔
+    ok_streak = 0                                        # 連續成功幾次（用來慢慢把 fast_floor 降回來）
     last_active = 0
+    active_until = 0                                     # 用量有增加（App／網頁版在用）：這之前都算使用中
     limited_until = 0                                    # 被限流到什麼時候（顯示用）
 
     def cur_interval():
-        if time.time() - last_active < 180:
+        if time.time() - last_active < 180 or time.time() < active_until:
             return min(a.usage_every, max(a.usage_fast, fast_floor))
         return a.usage_every
 
@@ -885,7 +930,18 @@ def main(argv=None, stop=None):
     if net:
         print("WiFi：會自動尋找顯示器（同一個網路或你的行動熱點）")
     disp_mtime, disp_sent, disp_line = None, 0, ""
+    import leaderboard
+    board = leaderboard.get_board(BASE)                 # 多台顯示器排行榜（預設關閉，App 裡打開）
+    pcs = None                                       # 電腦效能（第 6 頁）：背景每 2 秒讀一次
+    if not a.no_pcstats and not a.demo:
+        try:
+            pcs = pcstats.shared()
+            for n in pcs.notes:
+                print(f"電腦效能：{n}")
+        except Exception as e:
+            print(f"電腦效能讀不到（{e}），第 6 頁先不顯示")
     last_u5, last_r5, ce = (usage or {}).get("u5"), (usage or {}).get("r5"), 0
+    manual_try = 0                                       # 限流中手動更新：原本要等到的時間（失敗就回到這裡）
 
     while not (stop and stop.is_set()):
         try:
@@ -930,8 +986,17 @@ def main(argv=None, stop=None):
                 exp_now = token_expiry()
                 if exp_now and exp_now - time.time() < 600 and find_claude_cli():
                     nudge_refresh(not a.no_auto_renew)
-                if STATUS.pop("poll_now", False) and time.time() >= hold_until:
-                    last_call = 0                       # App 按了「立即更新」
+                if STATUS.pop("poll_now", False):         # App 按了「立即更新」
+                    if time.time() >= hold_until:
+                        last_call = 0
+                    elif time.time() - last_call >= MANUAL_MIN_GAP:
+                        # 被限流中也讓手動更新試一次（這個 API 常常回 429 但馬上又好了）；
+                        # 失敗的話維持原本的等待時間，不會越等越久
+                        last_call, hold_until, manual_try = 0, 0, hold_until
+                        print(f"[{datetime.now():%H:%M:%S}] 限流中，手動更新先試一次")
+                    else:
+                        print(f"[{datetime.now():%H:%M:%S}] 剛剛才問過，{int(MANUAL_MIN_GAP - (time.time() - last_call))} 秒後再按一次")
+
                 if time.time() >= usage_due():
                     token = read_token()
                     used_interval = cur_interval()
@@ -951,12 +1016,27 @@ def main(argv=None, stop=None):
                             last_u5, last_r5 = usage["u5"], usage["r5"]
                             if ce > 0:
                                 last_active = time.time()
+                                active_until = time.time() + ACTIVE_HOLD
                             backoff = a.usage_every
-                            hold_until = 0
+                            hold_until = manual_try = 0
+                            ok_streak += 1
+                            if fast_floor and ok_streak >= 10:   # 一陣子沒被限流：快速模式慢慢加快回來
+                                fast_floor = max(a.usage_fast, fast_floor - 15)
+                                if fast_floor <= a.usage_fast:
+                                    fast_floor = 0
+                                ok_streak = 0
+                                save_cache(fast_floor=fast_floor)
                             save_cache(usage=usage, blocked_until=0)
                             print(f"[{datetime.now():%H:%M:%S}] 5h {usage['u5']:.0f}%  週 {usage['uw']:.0f}%"
                                   f"  （下次 {cur_interval()} 秒後）")
                         except urllib.error.HTTPError as e:
+                            ok_streak = 0
+                            if e.code == 429 and manual_try:     # 手動試的那次也被限流：回到原本的等待
+                                hold_until = limited_until = manual_try
+                                manual_try = 0
+                                save_cache(blocked_until=hold_until)
+                                print(f"還在限流，{int(hold_until - time.time())} 秒後再自動試")
+                                continue
                             if e.code == 429:
                                 ra = e.headers.get("Retry-After") if e.headers else None
                                 wait = int(ra) if ra and ra.isdigit() else min(backoff * 2, 1800)
@@ -965,7 +1045,7 @@ def main(argv=None, stop=None):
                                 if used_interval < a.usage_every:    # 快速模式被限流：以後快速模式慢一點
                                     fast_floor = min(a.usage_every, max(int(used_interval * 1.5), 90))
                                     print(f"快速更新太頻繁了，之後使用中改成每 {fast_floor} 秒一次")
-                                save_cache(blocked_until=hold_until, fast_floor=fast_floor)
+                                save_cache(blocked_until=hold_until, fast_floor=fast_floor, fast_floor_at=time.time())
                                 print(f"用量 API 被限流，{backoff // 60} 分 {backoff % 60} 秒後再試"
                                       f"{'（螢幕先顯示上次的數字）' if usage else ''}")
                             elif e.code in (401, 403):
@@ -995,14 +1075,26 @@ def main(argv=None, stop=None):
 
             lt = (lifetime.total if lifetime and lifetime.ready else cache.get("lt")) if not a.demo else 12_450_000
             line = build_line(usage, projects, today, 0 if a.demo else ce, lt)
+            pc = {}
+            if a.demo and not a.no_pcstats:
+                pc = pcstats.demo_stats(time.time() - t0)
+            elif pcs:
+                pc = pcs.snapshot()
+            if pc:
+                line = pcstats.build_stats_line(pc) + line
+            if a.demo:
+                line += demo_board(time.time() - t0)
+            else:
+                board.update(usage_for_display(usage), today, bool((projects and projects[0][2]) or ce > 0))
+                line += board.line()
             while OUTBOX:                                   # App 改的設定（休眠時間、亮度…）
                 line = OUTBOX.popleft() + line
-            STATUS.update(usage=usage, projects=projects, today=today, ce=ce, lt=lt,
+            STATUS.update(usage=usage_for_display(usage), projects=projects, today=today, ce=ce, lt=lt,
                           lt_ready=bool(a.demo or (lifetime and lifetime.ready)), usb=usb.port if usb.is_open() else None,
                           wifi=(net.ip if net and net.sock else None), exp=None if a.demo else token_expiry(),
                           next_usage=None if a.demo else usage_due(), interval=None if a.demo else cur_interval(),
                           blocked=None if a.demo else (limited_until if limited_until > time.time() else None),
-                          claude_dir=str(CLAUDE_DIR), demo=a.demo)
+                          claude_dir=str(CLAUDE_DIR), demo=a.demo, pc=pc)
             # 畫質設定：只有 display.json 被改過才送（設定網頁改的值才不會被蓋掉）
             try:
                 mt = DISPLAY_CFG.stat().st_mtime if DISPLAY_CFG.exists() else None

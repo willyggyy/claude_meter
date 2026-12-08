@@ -10,6 +10,7 @@ firmware/
 __pycache__/
 # 每台電腦自己的資料（設定、快取、記錄、內建視窗資料）
 pc/app_settings.json
+pc/leaderboard.json
 pc/usage_cache.json
 pc/meter_log.txt
 pc/flash_selftest.txt

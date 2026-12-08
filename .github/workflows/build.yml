@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 檢查設定網頁兩份一樣（web_page.h ↔ pc/settings_page.html）
+        run: python3 tests/test_web_page_sync.py
       - uses: arduino/setup-arduino-cli@v2
       - name: 安裝 esp32 套件 2.0.17 和 TFT_eSPI
         run: |
@@ -43,6 +45,10 @@ jobs:
           ls -l dist
       - name: 用假的 ESP32 測第一次燒錄
         run: python tests/test_flasher.py out/claude_meter.ino.bin out/claude_meter.ino.bootloader.bin out/claude_meter.ino.partitions.bin
+      - name: 測試排行榜
+        run: python tests/test_leaderboard.py
+      - name: 電腦效能（第 6 頁）資料格式
+        run: python tests/test_pcstats.py
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
@@ -65,6 +71,8 @@ jobs:
           python-version: "3.12"
       - name: 安裝套件
         run: python -m pip install --upgrade pyinstaller pystray pillow pyserial pywebview esptool==5.7.0
+      - name: 電腦效能在 Windows 上讀得到（kernel32 / pdh，不用另外安裝）
+        run: python ../tests/test_pcstats.py
       - name: 打包 ClaudeMeter.exe（跟 build_app.bat 一樣的步驟）
         run: |
           python claude_meter_app.pyw --make-icon
