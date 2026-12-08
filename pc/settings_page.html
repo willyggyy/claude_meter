@@ -38,7 +38,7 @@ nav#jump .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padd
 nav#jump .tab svg{width:22px;height:22px;transition:transform .2s var(--ease)}
 nav#jump .tab:active svg{transform:scale(.86)}
 nav#jump .on .tab{color:var(--ink);font-weight:600}nav#jump .on .tab svg{animation:pop .36s var(--ease)}
-nav#jump .subs{display:none}
+nav#jump .subs,nav#jump .chev{display:none}
 #tabInd{position:absolute;top:6px;left:0;height:calc(100% - 12px - env(safe-area-inset-bottom));border-radius:10px;background:var(--bg2);transition:transform .34s cubic-bezier(.3,1.3,.5,1),width .34s var(--ease);z-index:0}
 main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
 #toast{bottom:calc(88px + env(safe-area-inset-bottom))!important}
@@ -58,6 +58,8 @@ nav#jump .tab:hover{background:var(--bg2)}
 nav#jump .on .tab{color:var(--ink);background:var(--bg2)}
 nav#jump .tab span,nav#jump .brand span{opacity:0;transform:translateX(-8px);transition:opacity .12s,transform .14s var(--ease)}
 nav#jump.open .tab span,nav#jump.open .brand span{opacity:1;transform:none;transition-delay:.03s}
+nav#jump .chev{width:15px;height:15px;margin-left:auto;opacity:0;transition:opacity .12s,transform .18s var(--ease)}nav#jump.open .chev{opacity:.55;transition-delay:.03s}nav#jump.open.picked .on .chev{transform:rotate(90deg);opacity:.9}
+#lbSetBtn{display:none!important}
 nav#jump .subs{display:grid;grid-template-rows:0fr;transition:grid-template-rows .18s var(--ease)}
 nav#jump .subs>div{min-height:0;overflow:hidden;margin-left:21px;padding-left:12px;border-left:1px solid var(--line)}
 nav#jump.open.picked .on .subs{grid-template-rows:1fr}
@@ -105,7 +107,7 @@ p.note.err{background:var(--bad-bg);color:var(--ink2);border-left:3px solid var(
 @keyframes fadeIn{from{opacity:0}}
 .stat{display:grid;grid-template-columns:auto 1fr;font-size:14px;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
 .sgw{font-style:normal;white-space:nowrap}.sig{font-style:normal;display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-1px;margin-right:4px}.sig i{width:3px;border-radius:1px;background:var(--line2)}.sig i.on{background:var(--ink)}
-.stat span{padding:8px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.stat span:nth-last-child(-n+2){border-bottom:0}
+.stat small{color:var(--mute);font-size:13px}.stat span{padding:8px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.stat span:nth-last-child(-n+2){border-bottom:0}
 .stat span:nth-child(odd){color:var(--mute);background:var(--bg2);font-size:13px;display:flex;align-items:center}
 .stat:not(:has(span)){padding:12px;color:var(--mute);display:block}
 input[type=text],input[type=password],select{font:inherit;font-size:15px;height:40px;padding:0 12px;border-radius:var(--rs);border:1px solid var(--line2);background:var(--card);color:var(--ink);margin:6px 0}
@@ -269,7 +271,8 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <div class="lb" id="lbList"><div class="lbe">讀取中…</div></div>
 <p class="note" id="lbNote"></p>
 <button class="btn" id="lbSetBtn" type="button" style="display:none">排行榜設定</button>
-<div id="lbSet" style="display:none">
+</div>
+<div class="card" id="lbSet" style="display:none"><h2 data-n="排行榜設定">排行榜設定</h2>
 <div class="row"><label>參加排行榜</label></div><div class="seg" id="lbOn"><button data-v="1" type="button">開</button><button data-v="0" type="button">關</button></div>
 <div class="row"><label>暱稱（顯示器螢幕只顯示英文、數字）</label></div><input type="text" id="lbName" maxlength="16" placeholder="例如 Willy" autocomplete="off">
 <div class="row"><label>群組密語（選填：密語一樣的人才看得到彼此）</label></div><input type="text" id="lbGroup" maxlength="32" placeholder="例如 team-a" autocomplete="off">
@@ -278,7 +281,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <div class="row"><label>排名依據</label></div><div class="seg" id="lbSort"><button data-v="u5" type="button">5 小時用量</button><button data-v="uw" type="button">每週用量</button><button data-v="td" type="button">今天的 token</button></div>
 <div class="row"><label>其他電腦的 IP（自動找不到時填，逗號分開）</label></div><input type="text" id="lbPeers" placeholder="192.168.1.23, 192.168.1.40" autocomplete="off">
 <button class="btn main" id="lbSave" type="button">儲存</button>
-<p class="note">同一個網路的電腦會自動出現。朋友在別的網路：雙方打開「跨網路」並填一樣的群組密語。只送出暱稱、用量和 token 數。Windows 跳出防火牆視窗時請按「允許」。<span id="lbMyIp"></span></p></div></div>
+<p class="note">同一個網路的電腦會自動出現。朋友在別的網路：雙方打開「跨網路」並填一樣的群組密語。只送出暱稱、用量和 token 數。Windows 跳出防火牆視窗時請按「允許」。<span id="lbMyIp"></span></p></div>
 </section>
 <section class="pane" id="p3" data-t="連線與更新">
 <div class="card"><h2 data-n="WiFi">WiFi</h2>
@@ -873,7 +876,7 @@ function render(s){
   $('#vchBox').style.display=s.vsw?'none':'';
   $('#otaWarn').style.display=s.ota?'none':'';
   const pc=s.pc?'已連線':(s.age?'離線（'+s.age+' 秒前）':'還沒連過');
-  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）':(s.ap?'設定熱點 '+esc(s.apName):'未連線'),'WiFi 訊號',sig(s),'電腦',pc,
+  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）<br><small>'+sig(s)+'</small>':(s.ap?'設定熱點 '+esc(s.apName):sig(s)),'電腦',pc,
     '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—','正在吃',s.proj?esc(s.proj):'沒有',
     '累計 token',s.lt?big(s.lt):'—（電腦端還沒送）','GAME OVER',(s.goc||0)+' 次',
     '運行時間',dur(s.up||0),'畫面',s.fps+' fps','記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
@@ -1172,7 +1175,7 @@ async function appTick(){
   setTimeout(appTick,1000);
 }
 (async()=>{try{const r=await fetch('/app/status');if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))return;const j=await r.json();if(!j.app)return;
-  APP=true;$('#appCard').style.display='';$('#lbSetBtn').style.display='';document.title='Claude 用量顯示器';
+  APP=true;$('#appCard').style.display='';$('#lbSetBtn').style.display='';$('#lbSet').dataset.ok=1;document.title='Claude 用量顯示器';
   $('header .tt').firstChild.textContent='Claude 用量顯示器';
   const act=a=>fetch('/app/do?a='+a,{method:'POST'});
   $('#lbSetBtn').addEventListener('click',()=>{const o=$('#lbSet').style.display==='none';$('#lbSet').style.display=o?'':'none';$('#lbSetBtn').textContent=T(o?'收起設定':'排行榜設定')});
@@ -1305,7 +1308,7 @@ const IC=['<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y
 const nav=q('#jump'),panes=qa('.pane'),subs=[];
 nav.innerHTML='<div class="brand">'+q('header .logo').outerHTML+'<span>Claude Meter</span></div><i id="tabInd"></i>';
 const grps=panes.map((p,i)=>{const g=document.createElement('div');g.className='grp';
-  g.innerHTML='<a class="tab" href="#'+p.id+'"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+IC[i]+'</svg><span>'+p.dataset.t+'</span></a><div class="subs"><div></div></div>';
+  g.innerHTML='<a class="tab" href="#'+p.id+'"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+IC[i]+'</svg><span>'+p.dataset.t+'</span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5l5.5 5.5-5.5 5.5"/></svg></a><div class="subs"><div></div></div>';
   [...p.querySelectorAll('.card')].forEach((c,k)=>{c.id=c.id||p.id+'c'+k;const a=document.createElement('a');a.href='#'+c.id;a.textContent=c.querySelector('h2').dataset.n;a.dataset.c=c.id;g.lastChild.firstChild.appendChild(a);subs.push([a,c,i])});
   nav.appendChild(g);return g});
 let cur=-1;
@@ -1318,11 +1321,11 @@ nav.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))open(tr
 function show(i,keep){if(i===cur)return;cur=i;panes.forEach((p,k)=>p.classList.toggle('on',k===i));grps.forEach((g,k)=>g.classList.toggle('on',k===i));slide();
   try{localStorage.cmTab=i}catch(e){}if(!keep)scrollTo({top:0});tick()}
 nav.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();if(!a.dataset.c)nav.classList.add('picked');const i=grps.indexOf(a.closest('.grp'));
-  if(a.dataset.c){show(i,1);q('#'+a.dataset.c).scrollIntoView({behavior:calm?'auto':'smooth'})}else if(i===cur)scrollTo({top:0,behavior:calm?'auto':'smooth'});else show(i)});
+  if(a.dataset.c){show(i,1);const c=q('#'+a.dataset.c);if(c.dataset.ok&&c.style.display==='none')c.style.display='';c.scrollIntoView({behavior:calm?'auto':'smooth'})}else if(i===cur)scrollTo({top:0,behavior:calm?'auto':'smooth'});else show(i)});
 function tick(){
   qa('input[type=range]').forEach(fill);
   const y=scrollY+150;let on=null;
-  subs.forEach(([a,c,i])=>{const vis=c.style.display!=='none';a.style.display=vis?'':'none';if(i===cur&&vis&&c.offsetTop<=y)on=a});
+  subs.forEach(([a,c,i])=>{const vis=c.style.display!=='none'||!!c.dataset.ok;a.style.display=vis?'':'none';if(i===cur&&vis&&c.offsetTop<=y)on=a});
   if(!on){const f=subs.find(([a,c,i])=>i===cur&&c.style.display!=='none');on=f&&f[0]}
   subs.forEach(([a])=>a.classList.toggle('on',a===on));
   q('#totop').classList.toggle('show',scrollY>600)}
