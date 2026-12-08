@@ -441,9 +441,11 @@ def read_token():
     return os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
 
 
-CACHE = BASE / "usage_cache.json"
-LIFETIME = BASE / "lifetime.json"        # 累計 token：每個紀錄檔算了多少＋已被刪掉的舊紀錄總和
-DISPLAY_CFG = BASE / "display.json"
+import appdata  # noqa: E402  資料放 %APPDATA%\ClaudeMeter，跟程式放哪裡無關
+DATA = appdata.DATA
+CACHE = DATA / "usage_cache.json"
+LIFETIME = DATA / "lifetime.json"        # 累計 token：每個紀錄檔算了多少＋已被刪掉的舊紀錄總和
+DISPLAY_CFG = DATA / "display.json"
 DISPLAY_DEFAULT = {"brightness": 100, "sleep_brightness": 15,
                    "saturation": 130, "contrast": 110, "panel_gamma": 0, "pure_black": True,
                    "page3_layout": "C1"}
@@ -939,6 +941,8 @@ def main(argv=None, stop=None):
     ap.add_argument("--no-wifi", action="store_true", help="不用 WiFi，只用 USB")
     ap.add_argument("--no-pcstats", action="store_true", help="不要送電腦效能（CPU / RAM / GPU）到第 6 頁")
     a = ap.parse_args(argv)
+    if stop is None:                 # 直接跑 start_meter.bat：舊版放在程式旁邊的設定，第一次複製到 %APPDATA%\ClaudeMeter
+        appdata.migrate()
 
     if a.diagnose:
         print("=== 登入診斷（不會印出你的 token）===")
@@ -1030,7 +1034,7 @@ def main(argv=None, stop=None):
         print("WiFi：會自動尋找顯示器（同一個網路或你的行動熱點）")
     disp_mtime, disp_sent, disp_line = None, 0, ""
     import leaderboard
-    board = leaderboard.get_board(BASE)                 # 多台顯示器排行榜（預設關閉，App 裡打開）
+    board = leaderboard.get_board(DATA)                 # 多台顯示器排行榜（預設關閉，App 裡打開）
     pcs = None                                       # 電腦效能（第 6 頁）：背景每 2 秒讀一次
     if not a.no_pcstats and not a.demo:
         try:

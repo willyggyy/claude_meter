@@ -5,6 +5,7 @@ python tests/test_updater_e2e.py pc/dist/ClaudeMeter.exe
 查新版 → 下載 → 新的 exe 自我檢查 → 換檔 → 舊的關掉、新的（--updated）接手 → 刪掉 .old.exe
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -72,10 +73,13 @@ def main():
     d = Path(tempfile.mkdtemp())
     exe = d / "ClaudeMeter.exe"
     shutil.copy(src, exe)
-    (d / "app_settings.json").write_text(json.dumps({
+    data_dir = d / "data"                       # 設定放 APPDATA（這裡用環境變數指到暫存資料夾）
+    data_dir.mkdir()
+    (data_dir / "app_settings.json").write_text(json.dumps({
         "first_run": False, "autostart": False, "fw_repo": "me/meter",
         "gh_api": f"http://127.0.0.1:{srv.server_address[1]}"}), encoding="utf-8")
-    p = subprocess.Popen([str(exe), "--headless"], cwd=str(d))
+    env = dict(os.environ, CLAUDE_METER_DATA=str(data_dir))
+    p = subprocess.Popen([str(exe), "--headless"], cwd=str(d), env=env)
     try:
         s = wait(lambda: get(STATUS), 40, "App 啟動")
         print("App", s["ver"], "啟動")

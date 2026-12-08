@@ -38,8 +38,14 @@ from pathlib import Path
 FROZEN = getattr(sys, "frozen", False)
 BASE = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
 RES = Path(getattr(sys, "_MEIPASS", BASE))          # 打包在 exe 裡面的檔案（設定網頁）
-APP_CFG = BASE / "app_settings.json"
-LOG_FILE = BASE / "meter_log.txt"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import appdata  # noqa: E402  設定、快取、記錄放 %APPDATA%\ClaudeMeter（exe 放哪裡都能用）
+DATA = appdata.DATA
+_MIGRATE_MSG = []
+if "--selftest" not in sys.argv and "--make-icon" not in sys.argv:
+    appdata.migrate(log=_MIGRATE_MSG.append)       # 舊版放在 exe 旁邊的設定：第一次自動複製過來
+APP_CFG = DATA / "app_settings.json"
+LOG_FILE = DATA / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
 VERSION = "v1.22"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
@@ -485,7 +491,7 @@ class App:
                     tag, name, url = fl.latest_release(self.repo())
                 except urllib.error.HTTPError as e:
                     raise RuntimeError(f"GitHub 找不到 {self.repo()} 的韌體（{'還沒有發布版本，或存放庫是私人的' if e.code == 404 else e.code}）")
-                cache = BASE / "firmware_cache" / name
+                cache = DATA / "firmware_cache" / name
                 old = cache.read_bytes() if cache.exists() else b""
                 if fl.is_full(old) or fl.is_app(old):
                     raw = old
@@ -750,7 +756,7 @@ class App:
             else:
                 subprocess.Popen('start "Claude 登入" cmd /k claude auth login', shell=True)
         elif a == "folder" and os.name == "nt":
-            os.startfile(str(BASE))
+            os.startfile(str(DATA))                         # 設定和記錄都在這裡
         elif a == "browser":
             webbrowser.open(self.url)
         elif a.startswith("driver_"):                      # 打開驅動程式下載頁（只開固定的網址）
@@ -850,7 +856,7 @@ def make_handler(app):
                 return self.j({"ok": 1})
             if u.path == "/app/lb":                        # 排行榜：GET 看名單，POST 改設定
                 import leaderboard
-                board = leaderboard.get_board(app.cm.BASE)
+                board = leaderboard.get_board(app.cm.DATA)
                 if method == "POST":
                     board.set_cfg({k: v[0] for k, v in urllib.parse.parse_qs(u.query, keep_blank_values=True).items()})
                 return self.j(board.status())
@@ -915,9 +921,9 @@ def main():
     cfg = load_cfg()
     if cfg.get("first_run"):
         cfg["first_run"] = False
-        if cfg.get("autostart"):
-            set_autostart(True)
         save_cfg(cfg)
+    if cfg.get("autostart"):
+        set_autostart(True)          # 每次開都更新：exe 搬到別的地方，開機啟動也跟著指到新位置
 
     worker = Worker(cm, cfg, extra)
     worker.start()
@@ -932,7 +938,9 @@ def main():
                     return
                 time.sleep(2)
         threading.Thread(target=clean, daemon=True).start()
-    print(f"[{datetime.now():%H:%M:%S}] ClaudeMeter {VERSION} 啟動（資料夾：{BASE}）")
+    print(f"[{datetime.now():%H:%M:%S}] ClaudeMeter {VERSION} 啟動（程式：{BASE}　設定和記錄：{DATA}）")
+    for m in _MIGRATE_MSG:
+        print(f"[{datetime.now():%H:%M:%S}] {m}")
     print(f"[{datetime.now():%H:%M:%S}] 設定頁面：{app.url}")
     if updated:
         print(f"[{datetime.now():%H:%M:%S}] App 已更新到 {VERSION}。記得到「連線與更新」→「更新韌體」把顯示器也更新")
@@ -1060,7 +1068,7 @@ def main():
                     pass
             return False
         w.events.closing += on_closing
-        webview.start(private_mode=False, storage_path=str(BASE / "webview_data"))
+        webview.start(private_mode=False, storage_path=str(DATA / "webview_data"))
     except Exception as e:
         print(f"內建視窗開不起來（{e}），改用 Edge／瀏覽器開設定頁")
         mode[0] = "edge" if edge_path() else "browser"

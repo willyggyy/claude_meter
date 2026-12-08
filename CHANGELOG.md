@@ -2,6 +2,17 @@
 
 版本號：`v主.次`，小更新次版號 +1，大改版才進 v2；韌體和電腦端 App 同一個版本號。
 
+## 下一版（還沒發布）
+
+### ClaudeMeter.exe 放在哪裡都能用：設定、快取、記錄改存 `%APPDATA%\ClaudeMeter`
+- 以前設定、用量快取、累計 token、記錄檔都放在 exe 旁邊，換新版要放回同一個資料夾，不然像全新安裝一樣
+- 現在 exe 下載到哪裡（下載、桌面、隨身碟）直接雙擊就能用，搬家或換新版都不會掉設定
+- 第一次開新版：自動把舊資料夾裡的設定「複製」過來（app_settings、usage_cache、lifetime、display、leaderboard、meter_log、webview_data、firmware_cache），舊檔不刪；舊資料夾從「開機自動啟動登記的 exe 位置」和「exe 所在資料夾」找，只做一次
+- 開機自動啟動每次開 App 都會更新成目前這個 exe 的位置（exe 搬家後不會再開到舊的）
+- 「打開資料夾」按鈕改成打開 `%APPDATA%\ClaudeMeter`；tune_display.bat 也改開那裡的 display.json
+- 想自己指定位置：設環境變數 `CLAUDE_METER_DATA`；Linux 中繼和其他系統照舊放在程式旁邊
+- CI：exe 啟動後檢查 exe 旁邊沒有資料檔、APPDATA 裡有記錄檔；新增 tests/test_appdata.py
+
 ## v1.22
 
 ### 設定網頁重新分組（左側欄／手機上方分頁）
