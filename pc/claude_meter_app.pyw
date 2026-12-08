@@ -148,7 +148,7 @@ def single_instance():
 
 
 # ---------------------------------------------------------------- App 設定
-DEFAULT_CFG = {"autostart": True, "usage_fast": 60, "usage_every": 300, "first_run": True}
+DEFAULT_CFG = {"autostart": True, "usage_fast": 60, "usage_every": 300, "first_run": True, "pc_stats": True}
 
 
 def load_cfg():
@@ -207,6 +207,8 @@ class Worker:
     def start(self):
         self.stop = threading.Event()
         args = ["--usage-fast", str(self.cfg["usage_fast"]), "--usage-every", str(self.cfg["usage_every"])] + self.extra
+        if not self.cfg.get("pc_stats", True):
+            args.append("--no-pcstats")
         stop = self.stop
 
         def run():
@@ -246,7 +248,7 @@ def parse_multipart(body, ctype):
 
 
 # ---------------------------------------------------------------- 編譯韌體：用 Arduino IDE 內建的編譯器（你電腦上的 TFT_eSPI 設定）
-SKETCH_FILES = ["claude_meter.ino", "meter.cpp", "web_page.h", "fox_sprites.h", "fonts_gen.h"]
+SKETCH_FILES = ["claude_meter.ino", "meter.cpp", "web_page.h", "fox_sprites.h", "fonts_gen.h", "pc_stats.h"]
 FQBN = "esp32:esp32:esp32:PartitionScheme=default"       # ESP32 Dev Module、Default 4MB with spiffs（有 OTA）
 
 
@@ -627,7 +629,9 @@ class App:
                 nxt += "　被限流，等一下"
         return {"app": 1, "ver": VERSION, "link": link, "usage": S.get("usage"), "projects": S.get("projects") or [],
                 "ce": S.get("ce") or 0, "lt": S.get("lt"), "lt_ready": S.get("lt_ready"), "login": login, "next": nxt,
-                "cfg": {"usage_fast": self.cfg["usage_fast"], "autostart": bool(self.cfg.get("autostart"))}, "url": self.url}
+                "cfg": {"usage_fast": self.cfg["usage_fast"], "autostart": bool(self.cfg.get("autostart")),
+                        "pc_stats": bool(self.cfg.get("pc_stats", True))},
+                "pc": S.get("pc") or {}, "url": self.url}
 
     def set_cfg(self, q):
         if "usage_fast" in q:
@@ -635,6 +639,16 @@ class App:
             if v != self.cfg["usage_fast"]:
                 self.cfg["usage_fast"] = v
                 save_cfg(self.cfg)
+                if self.restart_timer:
+                    self.restart_timer.cancel()
+                self.restart_timer = threading.Timer(1.0, self.worker.restart)
+                self.restart_timer.start()
+        if "pc_stats" in q:
+            on = q["pc_stats"] == "1"
+            if on != bool(self.cfg.get("pc_stats", True)):
+                self.cfg["pc_stats"] = on
+                save_cfg(self.cfg)
+                print(f"[{datetime.now():%H:%M:%S}] 電腦效能（第 6 頁）：{'開' if on else '關'}")
                 if self.restart_timer:
                     self.restart_timer.cancel()
                 self.restart_timer = threading.Timer(1.0, self.worker.restart)

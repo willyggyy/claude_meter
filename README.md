@@ -62,6 +62,24 @@
 
 腳位已經編進韌體裡，照表接就能用。
 
+## 第 6 頁：電腦效能
+
+按鈕換到第 6 頁會看到這台電腦的 CPU、RAM、GPU 使用率和溫度（每 2 秒更新），最下面是 CPU 最近 1.5 分鐘的走勢。
+App 開著就會自動送，不用另外安裝任何東西；不想要可以在 App 設定「第 6 頁：電腦效能」按「關」，按鈕就會跳過這一頁。
+
+| 項目 | 怎麼讀的 | 讀不到時 |
+|---|---|---|
+| CPU / RAM 使用率 | Windows 內建 API（跟工作管理員一樣） | — |
+| GPU 使用率 | Windows 效能計數器 `GPU Engine`（Intel / AMD / NVIDIA 都有） | 顯示 n/a |
+| GPU 溫度、顯示記憶體 | NVIDIA 顯卡：驅動內附的 nvml.dll | Intel 內顯、AMD 沒有溫度 → 只顯示使用率 |
+| CPU 溫度 | Windows「溫度區」計數器（ACPI，筆電大多有） | 桌機常常沒有或是固定值 → 用 LibreHardwareMonitor |
+
+**想要準確的 CPU 溫度**：下載 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)，用系統管理員身分開，選單 Options → **Remote Web Server** 打勾（port 8085）。App 會自動發現並改用它的 CPU Package／GPU Core 溫度，關掉就回到內建的方式。
+
+自己測電腦讀到什麼：在 pc 資料夾執行 `python pcstats.py`。溫度顏色：70°C 以下綠、85°C 以下黃、更高紅。
+
+> 筆電有 NVIDIA 獨顯時，每 2 秒問一次 nvml 可能讓獨顯不容易進入省電。很在意續航可以在 App 把電腦效能關掉。
+
 ---
 
 ## 筆電關機時也要更新：找一台一直開著的小電腦當「中繼」
@@ -107,6 +125,7 @@ Windows 桌機的話，直接在那台開 ClaudeMeter.exe 就好。筆電和小�
 claude_meter.ino        空的（程式在 meter.cpp）
 meter.cpp               韌體主程式
 web_page.h              設定網頁（跟 pc/settings_page.html 內容相同）
+pc_stats.h              第 6 頁：電腦效能（解析 S 那一行、畫面）
 fox_sprites.h / fonts_gen.h   內建小橘狐、字型
 firmware_config/User_Setup.h  TFT_eSPI 的腳位設定（自己編譯才需要）
 pc/
@@ -114,6 +133,7 @@ pc/
   claude_meter.py       背景程式：讀用量、USB / WiFi 連線
   leaderboard.py        排行榜：同一個網路的 ClaudeMeter 用 UDP 互相交換用量、排名次
   lb_internet.py        排行榜跨網路：只用內建模組的迷你 MQTT 用戶端（TLS / WebSocket）＋密語加密
+  pcstats.py            讀 CPU / RAM / GPU 使用率和溫度（ctypes，不用 psutil）
   flasher.py            更新韌體：先試 OTA，不行用 esptool USB 完整燒錄；找序列埠、檢查驅動、組合完整韌體、下載 Releases
   settings_page.html    App 裡的設定頁
   build_app.bat         打包 ClaudeMeter.exe（esptool 和內附韌體一起打包進去）

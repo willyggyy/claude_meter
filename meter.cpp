@@ -86,7 +86,7 @@ static const int P3_N = 5;
 // 轉場：0 無、1 推移、2 往上推、3 滑入覆蓋、4 淡入淡出、5 百葉窗、6 像素溶解、7 圓形展開、8 CRT 關機、9 隨機
 static const int TR_N = 10;
 static const int FS_N = 6;      // 字型：0 預設、1 像素風、2 7 段 LCD、3 打字機、4 圓潤、5 科幻
-static const int NPAGES_MAX = 5; // 總覽、誰在吃、重置倒數、系統、排行榜（第 5 頁只有電腦端打開排行榜才出現）
+static const int NPAGES_MAX = 6; // 總覽、誰在吃、重置倒數、系統、排行榜（電腦端打開才出現）、電腦效能（有送才出現）
 int nPages();
 
 // ---------------- 顏色 ----------------
@@ -192,6 +192,7 @@ uint32_t lastHist = 0;
 int page = 0;
 uint32_t hopAt = 0;
 uint32_t switchCount = 0;   // 換頁次數：決定這次要播哪一段花樣
+#include "pc_stats.h"       // 第 5 頁：電腦效能
 
 // ---------------- 排行榜（多台顯示器連動）----------------
 // 電腦端（pc/leaderboard.py）在同一個網路裡跟其他 ClaudeMeter 交換用量、排好名次，每 2 秒送一行：
@@ -203,7 +204,11 @@ LbRow LB[LB_ROWS];
 uint8_t lbRows = 0, lbN = 0, lbSort = 0;
 uint32_t lbAt = 0;
 bool lbOn() { return lbRows && lbN && millis() - lbAt < 30000; }   // 30 秒沒收到（電腦關了）就收起來
-int nPages() { return lbOn() ? 5 : 4; }
+// 第 5、6 頁只有電腦端有送資料才出現；按鈕換頁、頁首點點、設定網頁都看這裡
+bool pageOn(int p) { return p >= 0 && (p < 4 || (p == 4 && lbOn()) || (p == PC_PAGE && pcFresh())); }
+int nPages() { int n = 0; for (int p = 0; p < NPAGES_MAX; p++) n += pageOn(p); return n; }
+int pageMask() { int m = 0; for (int p = 0; p < NPAGES_MAX; p++) if (pageOn(p)) m |= 1 << p; return m; }
+int nextPage(int p) { for (int i = 1; i <= NPAGES_MAX; i++) { int n = (p + i) % NPAGES_MAX; if (pageOn(n)) return n; } return 0; }
 void parseLbLine(char *s) {
   uint8_t n = 0, srt = 0, rows = 0;
   LbRow tmp[LB_ROWS];
@@ -299,6 +304,7 @@ void blSetup();
 void parseLbLine(char *s);
 void handleLine(char *l) {
   if (l[0] == 'C' && l[1] == ' ') parseColorLine(l);
+  else if (l[0] == 'S' && l[1] == ' ') parsePcLine(l);
   else if (l[0] == 'L' && l[1] == ' ') parseLbLine(l);
   else parseLine(l);
 }
@@ -364,7 +370,7 @@ void handleButton() {
     else if (!longDone) {
       if (screenDim()) wakeUntil = m + S.wakeSec * 1000UL;            // 暗著：這一下只把螢幕叫醒，不換頁
       else {
-        page = (page + 1) % nPages(); hopAt = m ? m : 1; switchCount++;
+        page = nextPage(page); hopAt = m ? m : 1; switchCount++;
         if (wakeUntil && (int32_t)(wakeUntil - m) > 0) wakeUntil = m + S.wakeSec * 1000UL;   // 醒著時操作：延長
       }
     }
@@ -739,9 +745,11 @@ void header(const char *title) {
     }
     if (bars == 0) spr.drawPixel(wx, 10, E(HEADINK));       // 0 格：留一個點表示「有連上但很弱」
   }
-  for (int i = 0; i < np; i++) {
-    if (i == page) spr.fillCircle(dot0 + i * 7, 7, 2, E(HEADINK));
+  for (int p = 0, i = 0; p < NPAGES_MAX; p++) {       // 只畫有出現的頁
+    if (!pageOn(p)) continue;
+    if (p == page) spr.fillCircle(dot0 + i * 7, 7, 2, E(HEADINK));
     else spr.drawCircle(dot0 + i * 7, 7, 2, E(C(160, 90, 66)));
+    i++;
   }
 }
 void localTm(uint32_t ep, struct tm *t) {
@@ -1476,7 +1484,7 @@ String jsonState() {
     "\"ssid\":\"%s\",\"wifi\":%d,\"ip\":\"%s\",\"ap\":%d,\"apName\":\"%s\","
     "\"rssi\":%d,\"wdrop\":%u,\"wwhy\":%u,\"wup\":%lu,"
     "\"pc\":%d,\"age\":%lu,\"ok\":%d,\"u5\":%.1f,\"uw\":%.1f,\"proj\":\"%s\","
-    "\"np\":%d,\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"fw\":\"%s %s\"}",
+    "\"np\":%d,\"pgm\":%d,\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"fw\":\"%s %s\"}",
     S.bri, S.sbr, S.sat, S.con, S.gam, S.black, S.zoom, S.cx, S.oy, S.varOnSwitch, S.varChance, S.worryPct, S.worryPages,
     S.sleepMin, S.rot, S.mode, page, S.p3, S.trans, S.tms, S.gameOver, S.fst, S.fsc, S.wakeSec,
     (unsigned long)(esp_timer_get_time() / 1000000ULL), (unsigned)goCount, (unsigned long long)lifeTok, (unsigned)ESP.getMinFreeHeap(), FW_VERSION, trialOn ? 1 : 0,
@@ -1485,7 +1493,7 @@ String jsonState() {
     wifiOk() ? (rssiAvg ? rssiAvg : (int)WiFi.RSSI()) : 0, (unsigned)wifiDrops, (unsigned)wifiWhy,
     (unsigned long)(wifiOk() ? (millis() - wifiUpAt) / 1000 : 0), linked(), (unsigned long)age, D.apiOk, D.u5, D.uw,
     D.np ? jsonEsc(D.p[0].name).c_str() : (D.ce > 0 ? "App / Web" : ""),
-    nPages(), fps, (unsigned)ESP.getFreeHeap(), fsOk ? (unsigned)LittleFS.usedBytes() : 0, fsOk ? (unsigned)LittleFS.totalBytes() : 0,
+    nPages(), pageMask(), fps, (unsigned)ESP.getFreeHeap(), fsOk ? (unsigned)LittleFS.usedBytes() : 0, fsOk ? (unsigned)LittleFS.totalBytes() : 0,
     otaReady(), __DATE__, __TIME__);
   return String(b);
 }
@@ -1924,7 +1932,7 @@ bool setKey(const char *k, int v) {
   else if (!strcmp(k, "oy")) S.oy = constrain(v, -24, 24);
   else if (!strcmp(k, "trans")) {              // 選了轉場就換一頁給你看
     S.trans = constrain(v, 0, TR_N - 1);
-    if (S.trans && D.have) { page = (page + 1) % nPages(); hopAt = millis() | 1; switchCount++; }
+    if (S.trans && D.have) { page = nextPage(page); hopAt = millis() | 1; switchCount++; }
   }
   else if (!strcmp(k, "fst")) S.fst = constrain(v, 0, FS_N - 1);
   else if (!strcmp(k, "fsc")) S.fsc = v ? 1 : 0;
@@ -1948,7 +1956,7 @@ bool setKey(const char *k, int v) {
   else if (!strcmp(k, "vsw")) S.varOnSwitch = v != 0;
   else if (!strcmp(k, "vch")) S.varChance = constrain(v, 0, 100);
   else if (!strcmp(k, "wpct")) S.worryPct = constrain(v, 0, 100);
-  else if (!strcmp(k, "wpg")) S.worryPages = v & 15;
+  else if (!strcmp(k, "wpg")) S.worryPages = v & 63;
   else if (!strcmp(k, "slp")) S.sleepMin = constrain(v, 1, 120);
   else if (!strcmp(k, "rot")) S.rot = (v == 3) ? 3 : 1;
   else if (!strcmp(k, "mode")) S.mode = v ? 1 : 0;
@@ -1956,7 +1964,7 @@ bool setKey(const char *k, int v) {
     uint8_t n = constrain(v, 0, P3_N - 1);
     if (n != S.p3) { S.p3 = n; if (page != 2) { page = 2; hopAt = millis() | 1; switchCount++; } }
   }
-  else if (!strcmp(k, "page")) { page = constrain(v, 0, nPages() - 1); hopAt = millis() | 1; switchCount++; return true; }
+  else if (!strcmp(k, "page")) { page = pageOn(v) ? v : 0; hopAt = millis() | 1; switchCount++; return true; }
   else return false;
   return true;
 }
@@ -2255,7 +2263,7 @@ void loop() {
       memcpy(oldSpr.getPointer(), spr.getPointer(), SW * SH * 2);   // spr 裡還是上一張畫面
       trOn = true;
       trStart = m;
-      trDir = ((page - shownPage + nPages()) % nPages() == 1) ? 1 : -1;
+      trDir = (page == nextPage(shownPage)) ? 1 : -1;   // 跳過沒出現的頁也算往前
       trType = S.trans == TR_N - 1 ? 1 + esp_random() % (TR_N - 2) : S.trans;
     }
     if (otaShow && otaShowUntil && (int32_t)(m - otaShowUntil) > 0) otaShow = false;   // 失敗訊息顯示完了
@@ -2265,7 +2273,7 @@ void loop() {
       blWrite(pctToDuty(S.bri));                         // 螢幕原本暗著也要看得到進度
       return;
     }
-    if (page >= nPages()) page = 0;                     // 排行榜收起來了（電腦端關掉或離線）：回第 1 頁
+    if (!pageOn(page)) page = 0;                        // 排行榜／電腦效能收起來了（電腦端關掉或離線）：回第 1 頁
     shownPage = dataPage ? page : -1;
     spr.fillSprite(S.black ? 0 : E(BG));
     if (!dataPage) pageWaiting();                        // 沒資料，或 WiFi 連不上（要顯示設定熱點）
@@ -2273,6 +2281,7 @@ void loop() {
     else if (page == 1) pageEating();
     else if (page == 2) pageReset();
     else if (page == 3) pageSystem();
+    else if (page == PC_PAGE) pagePcStats();
     else pageLeaderboard();
     drawMascot();
     if (trOn) {

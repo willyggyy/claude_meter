@@ -43,6 +43,9 @@ try:
 except ImportError:
     sys.exit("缺少 pyserial，請先執行：pip install pyserial")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pcstats  # noqa: E402  電腦效能（第 6 頁），只用系統內建的東西，不用另外安裝
+
 # 打包成 exe 時，設定檔和快取放在 exe 旁邊
 BASE = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0      # Windows：叫 Claude Code 時不要跳出黑色視窗
@@ -832,6 +835,7 @@ def main(argv=None, stop=None):
     ap.add_argument("--no-auto-renew", action="store_true", help="登入過期時不要自動叫 Claude Code 跑一句話續期")
     ap.add_argument("--no-usb", action="store_true", help="不用 USB，只用 WiFi")
     ap.add_argument("--no-wifi", action="store_true", help="不用 WiFi，只用 USB")
+    ap.add_argument("--no-pcstats", action="store_true", help="不要送電腦效能（CPU / RAM / GPU）到第 6 頁")
     a = ap.parse_args(argv)
 
     if a.diagnose:
@@ -921,6 +925,14 @@ def main(argv=None, stop=None):
     disp_mtime, disp_sent, disp_line = None, 0, ""
     import leaderboard
     board = leaderboard.get_board(BASE)                 # 多台顯示器排行榜（預設關閉，App 裡打開）
+    pcs = None                                       # 電腦效能（第 6 頁）：背景每 2 秒讀一次
+    if not a.no_pcstats and not a.demo:
+        try:
+            pcs = pcstats.shared()
+            for n in pcs.notes:
+                print(f"電腦效能：{n}")
+        except Exception as e:
+            print(f"電腦效能讀不到（{e}），第 6 頁先不顯示")
     last_u5, last_r5, ce = (usage or {}).get("u5"), (usage or {}).get("r5"), 0
 
     while not (stop and stop.is_set()):
@@ -1031,6 +1043,13 @@ def main(argv=None, stop=None):
 
             lt = (lifetime.total if lifetime and lifetime.ready else cache.get("lt")) if not a.demo else 12_450_000
             line = build_line(usage, projects, today, 0 if a.demo else ce, lt)
+            pc = {}
+            if a.demo and not a.no_pcstats:
+                pc = pcstats.demo_stats(time.time() - t0)
+            elif pcs:
+                pc = pcs.snapshot()
+            if pc:
+                line = pcstats.build_stats_line(pc) + line
             if a.demo:
                 line += demo_board(time.time() - t0)
             else:
@@ -1043,7 +1062,7 @@ def main(argv=None, stop=None):
                           wifi=(net.ip if net and net.sock else None), exp=None if a.demo else token_expiry(),
                           next_usage=None if a.demo else usage_due(), interval=None if a.demo else cur_interval(),
                           blocked=None if a.demo else (limited_until if limited_until > time.time() else None),
-                          claude_dir=str(CLAUDE_DIR), demo=a.demo)
+                          claude_dir=str(CLAUDE_DIR), demo=a.demo, pc=pc)
             # 畫質設定：只有 display.json 被改過才送（設定網頁改的值才不會被蓋掉）
             try:
                 mt = DISPLAY_CFG.stat().st_mtime if DISPLAY_CFG.exists() else None
