@@ -30,7 +30,7 @@
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include "fonts_gen.h"
-#define FW_VERSION "v1.20"   // 小更新 +1；大改版才進 v2
+#define FW_VERSION "v1.21"   // 小更新 +1；大改版才進 v2
 // App 的「第一次燒錄」從 .bin 裡找這串字來認版本（開機時也會印出來，所以不會被編譯器拿掉）
 static const char FW_TAG[] = "CLAUDEMETER_FW=" FW_VERSION;
 
@@ -119,6 +119,36 @@ WiFiServer dataSrv(DATA_PORT);
 WiFiClient dataCli;
 bool wifiMode = false, apOn = false, mdnsOn = false;
 uint32_t wifiLostAt = 0;
+// WiFi 連線品質（v1.21）：訊號強度、斷線次數、最後一次斷線原因
+uint16_t wifiDrops = 0;              // 連上之後又斷掉幾次（開機後累計）
+uint8_t wifiWhy = 0;                 // 最後一次斷線原因（ESP-IDF wifi_err_reason_t，0 = 沒有）
+uint32_t wifiUpAt = 0;               // 這次連上的時間（millis）
+int rssiAvg = 0;                     // 平滑過的訊號強度（dBm，0 = 還沒量）
+uint8_t wifiTries = 0;               // 連續重試次數：決定下一次多久後再試
+bool wifiOk() { return wifiMode && WiFi.status() == WL_CONNECTED; }
+// 訊號格數：-1 沒連上、0~3 格（-60 dBm 以上滿格；手機的格數大約也是這樣切）
+int wifiBars() {
+  if (!wifiOk()) return -1;
+  int r = rssiAvg ? rssiAvg : WiFi.RSSI();
+  return r >= -60 ? 3 : r >= -70 ? 2 : r >= -80 ? 1 : 0;
+}
+const char *wifiQuality() {
+  static const char *Q[] = {"BAD", "WEAK", "OK", "GOOD"};
+  int b = wifiBars();
+  return b < 0 ? "OFF" : Q[b];
+}
+// 斷線原因：螢幕只有英文字型，用短的英文；網頁另外翻成中文
+const char *wifiWhyShort(uint8_t r) {
+  switch (r) {
+    case 0: return "";
+    case 2: case 15: case 202: case 204: return "wrong password?";
+    case 201: return "network not found";
+    case 200: case 4: return "signal lost";
+    case 3: return "router dropped us";
+    case 203: return "router refused";
+    default: return "disconnected";
+  }
+}
 
 // 訊息同時送到 USB 和 WiFi 上的電腦（start_meter.bat 視窗會顯示 [ESP32] 開頭）
 void logf(const char *fmt, ...) {
@@ -696,16 +726,15 @@ void header(const char *title) {
     spr.drawString(b, 5, 4, 1);
   } else spr.drawString(title, 5, 4, 1);
   // 右上角：頁數點點（頁數變多會自動往左長），WiFi 訊號圖示接在點點左邊
-  const int np = nPages();
-  const int dot0 = 154 - (np - 1) * 7;
-  if (wifiMode) {                               // WiFi 訊號小圖示：連上是實心
-    bool ok = WiFi.status() == WL_CONNECTED;
+
     int wx = dot0 - 7 - 8;
-    for (int k = 0; k < 3; k++) {
+    bool blinkOff = bars < 0 && (millis() / 500) % 2;
+    for (int k = 0; k < 3 && !blinkOff; k++) {
       int h = 2 + k * 2;
-      if (ok) spr.fillRect(wx + k * 3, 11 - h, 2, h, E(HEADINK));
+      if (k < bars) spr.fillRect(wx + k * 3, 11 - h, 2, h, E(HEADINK));
       else spr.drawRect(wx + k * 3, 11 - h, 2, h, E(C(160, 90, 66)));
     }
+    if (bars == 0) spr.drawPixel(wx, 10, E(HEADINK));       // 0 格：留一個點表示「有連上但很弱」
   }
   for (int i = 0; i < np; i++) {
     if (i == page) spr.fillCircle(dot0 + i * 7, 7, 2, E(HEADINK));
@@ -1224,8 +1253,8 @@ void pageSystem() {
   sysRow(94, "GAME OVER", b, goCount ? RED : LIGHT);
   snprintf(b, sizeof b, "%s  %s", FW_VERSION, fwDate());
   sysRow(105, "FIRMWARE", b);
-  if (wifiMode && WiFi.status() == WL_CONNECTED) snprintf(b, sizeof b, "WiFi %d dBm", (int)WiFi.RSSI());
-  else snprintf(b, sizeof b, "%s", wifiMode ? "WiFi (setup)" : "USB");
+  if (wifiOk()) snprintf(b, sizeof b, "WiFi %ddBm %s", rssiAvg ? rssiAvg : (int)WiFi.RSSI(), wifiQuality());
+  else snprintf(b, sizeof b, "%s", wifiMode ? "WiFi (reconnecting)" : "USB");
   sysRow(116, "LINK", b, linked() ? LIGHT : AMBER);
 }
 
@@ -1292,14 +1321,17 @@ void pageWaiting() {
       char b[40];
       snprintf(b, sizeof b, "trying: %.18s", S.ssid);
       text(b, 6, 96, 1, AMBER);
-      text("(turn on laptop hotspot)", 6, 108, 1, DIM);
+      if (wifiWhy) {
+        snprintf(b, sizeof b, "(%s)", wifiWhyShort(wifiWhy));
+        text(b, 6, 108, 1, DIM);
+      } else text("(turn on laptop hotspot)", 6, 108, 1, DIM);
     } else text("no WiFi saved yet", 6, 96, 1, AMBER);
     return;
   }
   char b[40];                                   // 連上 WiFi 了，等電腦送資料
   text("WAITING", 6, 22, 2, WHITE_);
   text("FOR PC...", 6, 40, 2, WHITE_);
-  snprintf(b, sizeof b, "WiFi: %.18s", S.ssid);
+  snprintf(b, sizeof b, "WiFi: %.12s %ddBm", S.ssid, rssiAvg ? rssiAvg : (int)WiFi.RSSI());
   text(b, 6, 62, 1, GRAY);
   snprintf(b, sizeof b, "IP %s", WiFi.localIP().toString().c_str());
   text(b, 6, 74, 1, LIGHT);
@@ -1361,22 +1393,48 @@ void stopAP() {
 void wifiBegin() {
   if (S.ssid[0]) WiFi.begin(S.ssid, S.pass);
 }
+// 斷線事件：記下原因（自己呼叫 WiFi.disconnect() 重試造成的 8 號不算）
+void onWifiDrop(WiFiEvent_t, WiFiEventInfo_t info) {
+  uint8_t r = info.wifi_sta_disconnected.reason;
+  if (r != 8) wifiWhy = r;
+}
+// 下一次重試要等多久：4 → 8 → 16 → 30 秒（路由器重開機時不會一直狂連，回來後最多 30 秒內接上）
+uint32_t wifiRetryMs() { return wifiTries >= 3 ? 30000UL : 4000UL << wifiTries; }
 void wifiLoop() {
   if (!wifiMode) return;
   static bool was = false;
+  static uint32_t lastRssi = 0;
   bool now = WiFi.status() == WL_CONNECTED;
+  if (now && millis() - lastRssi > 1000) {      // 每秒量一次訊號，平滑一下免得格數一直跳
+    lastRssi = millis();
+    int r = WiFi.RSSI();
+    if (r < 0) rssiAvg = rssiAvg ? (rssiAvg * 3 + r) / 4 : r;
+  }
   if (now && !was) {
-    logf("[wifi] 已連上 %s，IP %s\n", S.ssid, WiFi.localIP().toString().c_str());
+    wifiTries = 0;
+    wifiUpAt = millis();
+    logf("[wifi] 已連上 %s，IP %s，訊號 %d dBm\n", S.ssid, WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
     if (!mdnsOn) { mdnsOn = MDNS.begin(HOSTNAME); if (mdnsOn) MDNS.addService("http", "tcp", 80); }
     configTime(0, 0, "pool.ntp.org", "time.google.com");   // 電腦沒開時時鐘也準
     stopAP();
     wifiLostAt = 0;
   }
   if (!now) {
+    static uint32_t lastTry = 0;
+    if (was) {                                                // 剛斷線
+      wifiDrops++;
+      rssiAvg = 0;
+      logf("[wifi] 斷線（%s），自動重連中…\n", wifiWhyShort(wifiWhy));
+      lastTry = millis();                                     // 系統會先自己重連一次，等一下再手動重試
+    }
     if (was || !wifiLostAt) wifiLostAt = millis();
     if (millis() - wifiLostAt > 8000) startAP();             // 連不上：開設定熱點，同時繼續重試
-    static uint32_t lastTry = 0;
-    if (S.ssid[0] && millis() - lastTry > 15000) { lastTry = millis(); WiFi.disconnect(); wifiBegin(); }
+    if (S.ssid[0] && millis() - lastTry > wifiRetryMs()) {
+      lastTry = millis();
+      if (wifiTries < 255) wifiTries++;
+      WiFi.disconnect();
+      wifiBegin();
+    }
   }
   was = now;
   if (apOn) dns.processNextRequest();
@@ -1413,13 +1471,16 @@ String jsonState() {
     "\"trans\":%d,\"tms\":%d,\"gov\":%d,\"fst\":%d,\"fsc\":%d,\"wake\":%d,"
     "\"up\":%lu,\"goc\":%u,\"lt\":%llu,\"mheap\":%u,\"ver\":\"%s\",\"trial\":%d,"
     "\"ssid\":\"%s\",\"wifi\":%d,\"ip\":\"%s\",\"ap\":%d,\"apName\":\"%s\","
+    "\"rssi\":%d,\"wdrop\":%u,\"wwhy\":%u,\"wup\":%lu,"
     "\"pc\":%d,\"age\":%lu,\"ok\":%d,\"u5\":%.1f,\"uw\":%.1f,\"proj\":\"%s\","
     "\"np\":%d,\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"fw\":\"%s %s\"}",
     S.bri, S.sbr, S.sat, S.con, S.gam, S.black, S.zoom, S.cx, S.oy, S.varOnSwitch, S.varChance, S.worryPct, S.worryPages,
     S.sleepMin, S.rot, S.mode, page, S.p3, S.trans, S.tms, S.gameOver, S.fst, S.fsc, S.wakeSec,
     (unsigned long)(esp_timer_get_time() / 1000000ULL), (unsigned)goCount, (unsigned long long)lifeTok, (unsigned)ESP.getMinFreeHeap(), FW_VERSION, trialOn ? 1 : 0,
     jsonEsc(S.ssid).c_str(), WiFi.status() == WL_CONNECTED,
-    WiFi.localIP().toString().c_str(), apOn, apName().c_str(), linked(), (unsigned long)age, D.apiOk, D.u5, D.uw,
+    WiFi.localIP().toString().c_str(), apOn, apName().c_str(),
+    wifiOk() ? (rssiAvg ? rssiAvg : (int)WiFi.RSSI()) : 0, (unsigned)wifiDrops, (unsigned)wifiWhy,
+    (unsigned long)(wifiOk() ? (millis() - wifiUpAt) / 1000 : 0), linked(), (unsigned long)age, D.apiOk, D.u5, D.uw,
     D.np ? jsonEsc(D.p[0].name).c_str() : (D.ce > 0 ? "App / Web" : ""),
     nPages(), fps, (unsigned)ESP.getFreeHeap(), fsOk ? (unsigned)LittleFS.usedBytes() : 0, fsOk ? (unsigned)LittleFS.totalBytes() : 0,
     otaReady(), __DATE__, __TIME__);
@@ -2148,6 +2209,8 @@ void setup() {
     WiFi.setHostname(HOSTNAME);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
+    WiFi.setAutoReconnect(true);
+    WiFi.onEvent(onWifiDrop, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
     if (S.ssid[0]) wifiBegin();
     else startAP();                             // 還沒設定過 WiFi：直接開設定熱點
     wifiLostAt = millis();
@@ -2162,7 +2225,7 @@ void setup() {
 void loop() {
   readSerial();
   if (rebootAt && (int32_t)(millis() - rebootAt) > 0) ESP.restart();
-  if (wifiApplyAt && (int32_t)(millis() - wifiApplyAt) > 0) { wifiApplyAt = 0; WiFi.disconnect(); wifiBegin(); wifiLostAt = millis(); }
+  if (wifiApplyAt && (int32_t)(millis() - wifiApplyAt) > 0) { wifiApplyAt = 0; wifiWhy = 0; wifiTries = 0; WiFi.disconnect(); wifiBegin(); wifiLostAt = millis(); }
   readNet();
   wifiLoop();
   handleButton();

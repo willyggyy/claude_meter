@@ -77,6 +77,7 @@ p.note.err{background:#ff6b6b0f;border-left:3px solid var(--red);padding:6px 10p
 @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}}
 .stat{display:grid;grid-template-columns:auto 1fr;gap:0;font-size:15px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1116}
+.sgw{font-style:normal;white-space:nowrap}.sig{font-style:normal;display:inline-flex;align-items:flex-end;gap:2px;vertical-align:-1px;margin-right:4px}.sig i{width:4px;border-radius:1px;background:#3a4350}.sig i.on{background:#3ecf8e}
 .stat span{padding:7px 12px;border-bottom:1px solid #1e252e}.stat span:nth-last-child(-n+2){border-bottom:0}
 .stat span:nth-child(odd){color:var(--mute);font-size:13.5px;background:#ffffff05;display:flex;align-items:center}
 .stat:not(:has(span)){padding:12px;color:var(--mute);display:block}
@@ -277,6 +278,7 @@ details.dev[open]>*:not(summary){animation:fadeIn .4s var(--ease)}
 <div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
 <script>
+
 // ===== 吉祥物轉檔（在瀏覽器裡跑）：GIF/PNG → 偵測像素格子 → 去背 → 對齊本體 → CMS1 壓縮格式 =====
 // 跟 pc/sprite2h.py 同一套做法，只是改成在網頁裡做，轉好直接上傳到 ESP32
 const MAXF = 24, TRANS = 0xF81F;
@@ -563,6 +565,12 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const kb=n=>(n/1024).toFixed(n<10240?1:0)+' KB';
 const big=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
 const dur=t=>{const d=Math.floor(t/86400),h=Math.floor(t/3600)%24,m=Math.floor(t/60)%60;return (d?d+' 天 ':'')+h+' 小時 '+m+' 分'};
+function sig(s){if(s.mode!==1)return 'USB 模式（WiFi 關閉）';const why={2:'密碼可能錯了',15:'密碼可能錯了',202:'密碼可能錯了',204:'密碼可能錯了',201:'找不到這個 WiFi',200:'訊號斷掉',4:'訊號斷掉',3:'路由器把顯示器踢掉',203:'路由器拒絕連線'}[s.wwhy]||(s.wwhy?'斷線（代碼 '+s.wwhy+'）':'');
+  const dr=s.wdrop?'　開機後斷線 '+s.wdrop+' 次'+(why?'（最後：'+why+'）':''):'';
+  if(!s.wifi)return '<b style="color:#e5484d">自動重新連線中</b>'+(why?'　'+why:'')+(s.wdrop?'　開機後斷線 '+s.wdrop+' 次':'');
+  const r=s.rssi||0,n=r>=-60?3:r>=-70?2:r>=-80?1:0,w=['很弱，靠近路由器一點','偏弱','普通','很好'][n];
+  let bars='<em class="sig">';for(let i=0;i<3;i++)bars+='<i class="'+(i<n?'on':'')+'" style="height:'+(5+i*4)+'px"></i>';bars+='</em>';
+  return '<em class="sgw">'+bars+' '+r+' dBm　'+w+'</em>'+(s.wup?'　已連 '+dur(s.wup):'')+dr}
 function render(s){
   st=s;
   $$('input[type=range]').forEach(r=>{const k=r.dataset.k;if(!(k in s))return;if(document.activeElement!==r)r.value=s[k];$('#v_'+k).textContent=(k==='oy'&&s[k]>0?'+':'')+s[k]+unit[k]});
@@ -573,7 +581,7 @@ function render(s){
   $('#vchBox').style.display=s.vsw?'none':'';
   $('#otaWarn').style.display=s.ota?'none':'';
   const pc=s.pc?'已連線':(s.age?'離線（'+s.age+' 秒前）':'還沒連過');
-  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）':(s.ap?'設定熱點 '+esc(s.apName):'未連線'),'電腦',pc,
+  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）':(s.ap?'設定熱點 '+esc(s.apName):'未連線'),'WiFi 訊號',sig(s),'電腦',pc,
     '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—','正在吃',s.proj?esc(s.proj):'沒有',
     '累計 token',s.lt?big(s.lt):'—（電腦端還沒送）','GAME OVER',(s.goc||0)+' 次',
     '運行時間',dur(s.up||0),'畫面',s.fps+' fps','記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
