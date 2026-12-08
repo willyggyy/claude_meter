@@ -77,9 +77,10 @@ def download(url, dst, token="", progress=None, timeout=60):
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"下載不完整（{done}/{total} bytes）")
     with open(tmp, "rb") as f:
-        if f.read(2) != b"MZ":
-            tmp.unlink(missing_ok=True)
-            raise RuntimeError("下載到的不是 exe")
+        head = f.read(2)
+    if head != b"MZ":                                 # 先關檔再刪（Windows 不能刪開著的檔案）
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError("下載到的不是 exe")
     tmp.replace(dst)
     return dst
 
