@@ -42,7 +42,7 @@ APP_CFG = BASE / "app_settings.json"
 LOG_FILE = BASE / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
-VERSION = "v1.20"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+VERSION = "v1.21"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
 
 # ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
 LOG_LINES, LOG_LOCK = [], threading.Lock()
@@ -648,7 +648,7 @@ class App:
             if on != bool(self.cfg.get("pc_stats", True)):
                 self.cfg["pc_stats"] = on
                 save_cfg(self.cfg)
-                print(f"[{datetime.now():%H:%M:%S}] 電腦效能（第 5 頁）：{'開' if on else '關'}")
+                print(f"[{datetime.now():%H:%M:%S}] 電腦效能（第 6 頁）：{'開' if on else '關'}")
                 if self.restart_timer:
                     self.restart_timer.cancel()
                 self.restart_timer = threading.Timer(1.0, self.worker.restart)
@@ -759,6 +759,12 @@ def make_handler(app):
             if u.path == "/app/set":
                 app.set_cfg(q)
                 return self.j({"ok": 1})
+            if u.path == "/app/lb":                        # 排行榜：GET 看名單，POST 改設定
+                import leaderboard
+                board = leaderboard.get_board(app.cm.BASE)
+                if method == "POST":
+                    board.set_cfg({k: v[0] for k, v in urllib.parse.parse_qs(u.query, keep_blank_values=True).items()})
+                return self.j(board.status())
             if u.path == "/app/do":
                 app.action(q.get("a", ""))
                 return self.j({"ok": 1})

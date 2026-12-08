@@ -1,5 +1,5 @@
 """
-電腦效能（CPU / RAM / GPU 使用率和溫度）→ 顯示器第 5 頁
+電腦效能（CPU / RAM / GPU 使用率和溫度）→ 顯示器第 6 頁
 
 不用另外裝任何東西（即裝即用）：
   * Windows：直接用系統內建的 API（ctypes 呼叫 kernel32 / pdh / user32），不需要 psutil

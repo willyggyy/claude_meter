@@ -43,7 +43,9 @@ jobs:
           ls -l dist
       - name: 用假的 ESP32 測第一次燒錄
         run: python tests/test_flasher.py out/claude_meter.ino.bin out/claude_meter.ino.bootloader.bin out/claude_meter.ino.partitions.bin
-      - name: 電腦效能（第 5 頁）資料格式
+      - name: 測試排行榜
+        run: python tests/test_leaderboard.py
+      - name: 電腦效能（第 6 頁）資料格式
         run: python tests/test_pcstats.py
       - uses: actions/upload-artifact@v4
         with:

@@ -1,12 +1,12 @@
-// 第 5 頁：電腦效能（CPU / RAM / GPU 使用率和溫度）
+// 第 6 頁：電腦效能（CPU / RAM / GPU 使用率和溫度）
 // 資料是電腦端 App（pc/pcstats.py）每 2 秒送來的一行：
 //   S cpu=23 ram=61 rmu=98 rmt=160 ct=58 gpu=40 gt=62 vu=3100 vt=8192 gn=RTX_4060
 //   cpu/ram/gpu 使用率 %、rmu/rmt RAM 已用/總共（0.1 GB）、ct/gt CPU/GPU 溫度 °C、vu/vt 顯示記憶體 MB、gn 顯示卡名稱
-// 沒送的項目顯示 --。舊版 App 不會送 S，或在 App 關掉電腦效能：這頁自動跳過，按鈕只在前 4 頁之間換。
+// 沒送的項目顯示 --。舊版 App 不會送 S，或在 App 關掉電腦效能：這頁自動跳過（pageOn() 在 meter.cpp）。
 // 這個檔案只被 meter.cpp include 一次（放在 page 變數後面），畫面用到的函式在 meter.cpp 後面才定義，所以先宣告。
 #pragma once
 
-static const int PC_PAGE = 4;                 // 第 5 頁（從 0 開始數）
+static const int PC_PAGE = 5;                 // 第 6 頁（從 0 開始數；第 5 頁是排行榜）
 static const uint32_t PC_STALE_MS = 10000;    // 超過 10 秒沒收到：當作電腦沒在送
 
 struct PcStats {
@@ -52,15 +52,6 @@ void parsePcLine(char *s) {
   }
   pcAt = millis();
 }
-
-// 按鈕／轉場換到下一頁：電腦沒送效能資料就跳過第 5 頁
-int nextPage(int p) {
-  int n = (p + 1) % NPAGES;
-  if (n == PC_PAGE && !pcFresh()) n = (n + 1) % NPAGES;
-  return n;
-}
-// 頁首的點點要畫幾個
-int pagesShown() { return (pcFresh() || page == PC_PAGE) ? NPAGES : NPAGES - 1; }
 
 // ---- 畫面（下面這些在 meter.cpp 後面定義）----
 void header(const char *title);

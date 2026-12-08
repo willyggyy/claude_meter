@@ -1,4 +1,4 @@
-"""電腦效能（第 5 頁）：送出的格式、顯示卡名稱縮短、LibreHardwareMonitor 解析、實際讀一次本機"""
+"""電腦效能（第 6 頁）：送出的格式、顯示卡名稱縮短、LibreHardwareMonitor 解析、實際讀一次本機"""
 import os
 import sys
 
