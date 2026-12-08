@@ -2,14 +2,15 @@
 //  Claude 用量顯示器韌體 — ESP32 + 1.8" ST7735 (160x128 橫放)
 //  資料由電腦上的 claude_meter.py 送過來：USB 有線，或 WiFi（ESP32 連筆電的行動熱點）
 //
-//  開機選單：短按頂部按鈕切換「USB / WiFi」，停 5 秒自動確認
-//  頂部按鈕：短按換頁（總覽 → 現在誰在吃 → 重置倒數）
+//  開機選單：短按頂部按鈕切換「USB / WiFi」，8 秒後自動用預設值
+//  頂部按鈕：短按換頁（總覽 → 現在誰在吃 → 重置倒數 → 系統）
 //  第 3 頁有 5 種版面：設定網頁「第 3 頁版面」切換（USB 模式改 display.json 的 page3_layout）
 //            長按 1.5 秒：畫面旋轉 180°（會記住）
 //  設定網頁：WiFi 模式下用瀏覽器開 http://claude-meter.local（連不上 WiFi 時連 ESP32 的設定熱點）
 //  吉祥物：預設小橘狐；在設定網頁每個動作的欄位放 GIF 就換成你的（存在 ESP32 裡，USB 模式也會用）
 //          每個狀態最多 3 段：主動作為主，換頁時輪到下一段花樣（設定網頁可改）
-//  韌體更新：設定網頁最下面上傳 .bin，不用插線燒（Partition Scheme 要選有 OTA 的，例如 Default 4MB with spiffs）
+//  第一次燒錄：電腦端 ClaudeMeter App「第一次燒錄（USB）」直接燒完整韌體，不用 Arduino IDE（v1.18 起）
+//  韌體更新：之後在設定網頁最下面上傳 .bin，不用插線燒（Partition Scheme 要選有 OTA 的，例如 Default 4MB with spiffs）
 //  其他：換頁轉場特效、用量到 100% 跳 GAME OVER、吉祥物上下左右位置、字型風格（都在設定網頁）
 //  第 4 頁：系統資訊（記憶體、運行時間、韌體版本、GAME OVER 次數、累計 token）
 //  螢幕變暗（吉祥物睡著）時：輕按一下按鈕先亮起來，不會換頁
@@ -29,7 +30,9 @@
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include "fonts_gen.h"
-#define FW_VERSION "v1.17"   // 小更新 +1；大改版才進 v2
+#define FW_VERSION "v1.18"   // 小更新 +1；大改版才進 v2
+// App 的「第一次燒錄」從 .bin 裡找這串字來認版本（開機時也會印出來，所以不會被編譯器拿掉）
+static const char FW_TAG[] = "CLAUDEMETER_FW=" FW_VERSION;
 
 // ---------------- 可調整的設定 ----------------
 static const int PIN_BTN = 32;            // 頂部按鈕，另一腳接 GND
@@ -2033,6 +2036,7 @@ void setup() {
   if (!fsOk) logf("[fs] LittleFS 掛載失敗：吉祥物只能用小橘狐\n");
   else LittleFS.mkdir("/m");
   indexClips();
+  logf("[boot] %s\n", FW_TAG);
   bootMenu();
   wifiMode = S.mode == 1;
   if (wifiMode) {

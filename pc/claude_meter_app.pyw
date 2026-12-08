@@ -7,6 +7,8 @@ ClaudeMeter — Claude 用量顯示器的電腦端 App
   * 關掉視窗只是縮到右下角；要真的結束：右下角圖示按右鍵 →「結束」
   * 可以設定開機自動啟動；叫 Claude Code 續期登入時不會跳出任何視窗
 
+  * 第一次燒錄（v1.18）：用 USB 線把完整韌體燒進新的 ESP32，不用 Arduino IDE（esptool 打包在 exe 裡，見 flasher.py）
+
 打包成 exe：雙擊 build_app.bat（會產生 ClaudeMeter.exe）
 直接跑：pythonw claude_meter_app.pyw
 """
@@ -40,7 +42,7 @@ APP_CFG = BASE / "app_settings.json"
 LOG_FILE = BASE / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
-VERSION = "v1.17"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+VERSION = "v1.18"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
 
 # ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
 LOG_LINES, LOG_LOCK = [], threading.Lock()
@@ -75,6 +77,19 @@ class LogWriter(io.TextIOBase):
     def flush(self):
         pass
 
+
+if "--selftest" in sys.argv:               # build_app.bat 打包完檢查：exe 裡的 esptool 能不能用（結果寫到 flash_selftest.txt）
+    try:
+        import flasher
+        _r = "OK " + flasher.selftest()
+        _ok = True
+    except Exception as _e:
+        _r, _ok = f"FAIL {type(_e).__name__}: {_e}", False
+    try:
+        (BASE / "flash_selftest.txt").write_text(_r, encoding="utf-8")
+    except OSError:
+        pass
+    sys.exit(0 if _ok else 1)
 
 if "--make-icon" not in sys.argv:
     sys.stdout = sys.stderr = LogWriter()
@@ -288,6 +303,163 @@ class App:
         self.restart_timer = None
         self.build = {"state": "idle", "msg": "", "lines": [], "bin": "", "ver": ""}
         self.build_lock = threading.Lock()
+        import flasher
+        self.fl = flasher
+        self.flasher = flasher.Flasher()
+        self.release = {"state": "idle"}
+
+    # ---- 第一次燒錄（USB）：內附韌體 / GitHub 最新版 / 自己選的檔案 ----
+    def bundled_fw(self):
+        """exe 裡面內附的韌體（build_app.bat 放進去的 firmware\\claude_meter_vX_full.bin）"""
+        for d in (RES / "firmware", BASE / "firmware_bundle"):
+            fs = sorted(d.glob("claude_meter_*_full.bin")) if d.exists() else []
+            if fs:
+                f = fs[-1]
+                m = re.search(r"claude_meter_(.+)_full\.bin", f.name)
+                return {"path": str(f), "name": f.name, "ver": m.group(1) if m else ""}
+        return None
+
+    def repo(self):
+        return self.cfg.get("fw_repo") or self.fl.GITHUB_REPO
+
+    def check_release(self):
+        """背景查 GitHub 最新版（不擋畫面）"""
+        if self.release.get("state") == "checking":
+            return
+        self.release = {"state": "checking"}
+
+        def run():
+            try:
+                tag, name, url = self.fl.latest_release(self.repo())
+                self.release = {"state": "ok", "ver": tag, "name": name, "url": url}
+            except urllib.error.HTTPError as e:
+                why = "還沒有發布任何版本，或存放庫是私人的" if e.code == 404 else f"錯誤 {e.code}"
+                self.release = {"state": "error", "msg": f"GitHub 找不到 {self.repo()} 的韌體（{why}）"}
+            except Exception as e:
+                self.release = {"state": "error", "msg": f"連不上 GitHub（{e}）"}
+        threading.Thread(target=run, daemon=True).start()
+
+    def ports_info(self):
+        ports = self.fl.list_ports()
+        info = {"ports": ports, "drivers": []}
+        if not any(p["likely"] for p in ports):
+            info["drivers"] = self.fl.driver_problems()      # 有插板子但驅動沒裝好（裝置管理員 code 28）
+        return info
+
+    def try_ota(self, f, plan, ver):
+        """顯示器現在連得上（WiFi 或 USB）而且支援 OTA：把程式部分用 OTA 傳過去。回傳 True = 更新好了"""
+        try:
+            code, _, resp = self.device("GET", "/api/state", None, None)
+            s = json.loads(resp.decode("utf-8", "replace")) if code == 200 else {}
+        except Exception:
+            s = {}
+        if not s:
+            f.say("顯示器現在沒有連上：改用 USB 線完整燒錄")
+            return False
+        if not s.get("ota"):
+            f.say("顯示器目前的分割表沒有 OTA 空間：改用 USB 線完整燒錄（之後就能 OTA 了）")
+            return False
+        app = next(b for off, b, name in plan if name == "程式")
+        how = "WiFi" if self.cm.STATUS.get("wifi") else "USB 線"
+        f.st.update(state="ota", pct=0, msg=f"用 OTA 更新（{how}，不用進燒錄模式）…")
+        f.say(f"顯示器目前 {s.get('ver') or '?'}，用 OTA 傳 {ver or ''} 的程式（{len(app) // 1024} KB，經 {how}）")
+        bd = "----claudemeter"
+        body = (f"--{bd}\r\nContent-Disposition: form-data; name=\"fw\"; filename=\"claude_meter_{ver or 'fw'}.bin\"\r\n"
+                f"Content-Type: application/octet-stream\r\n\r\n").encode() + app + f"\r\n--{bd}--\r\n".encode()
+        stop = threading.Event()
+
+        def watch():                                     # 把傳送進度搬到燒錄卡片上
+            while not stop.wait(0.5):
+                g = self.progress
+                if g.get("total"):
+                    f.st["pct"] = min(99, int(g["done"] * 100 / g["total"]))
+                    f.st["msg"] = f"OTA 傳送中 {f.st['pct']}%" + ("（USB 比較慢，大約 2～3 分鐘）" if g.get("usb") else "")
+        threading.Thread(target=watch, daemon=True).start()
+        try:
+            code, _, resp = self.device("POST", f"/update?size={len(app)}", body, f"multipart/form-data; boundary={bd}")
+        finally:
+            stop.set()
+        try:
+            j = json.loads(resp.decode("utf-8", "replace"))
+        except ValueError:
+            j = {}
+        if code == 200 and j.get("ok"):
+            f.st.update(state="done", pct=100, msg="更新完成（OTA）！顯示器正在重新開機，大約 10 秒。")
+            f.say("OTA 完成")
+            return True
+        f.say("OTA 沒成功（" + (j.get("err") or f"錯誤 {code}") + "）：改用 USB 線完整燒錄")
+        f.st.update(state="flashing", pct=0)
+        return False
+
+    def start_flash(self, src, port, erase, data=None, fname="", mode="auto"):
+        fl = self.fl
+
+        def get_plan(f):
+            if src == "bundled":
+                b = self.bundled_fw()
+                if not b:
+                    raise RuntimeError("這個 App 沒有內附韌體：改用「GitHub 最新版」或「選擇檔案」")
+                raw = Path(b["path"]).read_bytes()
+                f.say(f"使用內附韌體 {b['name']}")
+            elif src == "github":
+                f.st.update(state="download", msg="查詢 GitHub 最新版…")
+                try:
+                    tag, name, url = fl.latest_release(self.repo())
+                except urllib.error.HTTPError as e:
+                    raise RuntimeError(f"GitHub 找不到 {self.repo()} 的韌體（{'還沒有發布版本，或存放庫是私人的' if e.code == 404 else e.code}）")
+                cache = BASE / "firmware_cache" / name
+                old = cache.read_bytes() if cache.exists() else b""
+                if fl.is_full(old) or fl.is_app(old):
+                    raw = old
+                    f.say(f"用已下載的 {name}（{tag}）")
+                else:
+                    f.say(f"下載 {name}（{tag}）")
+
+                    def prog(n, t):
+                        f.st["msg"] = f"下載 {name} " + (f"{n * 100 // t}%" if t else f"{n // 1024} KB")
+                    raw = fl.download(url, cache, prog)
+            else:
+                raw = data or b""
+                f.say(f"使用選擇的檔案 {fname}（{len(raw) // 1024} KB）")
+            boot = pt = None
+            if not fl.is_full(raw):                        # 只有程式：配上內附的 bootloader / 分割表
+                b = self.bundled_fw()
+                if b:
+                    full = Path(b["path"]).read_bytes()
+                    boot, pt = full[fl.BOOT_OFF:fl.PT_OFF], full[fl.PT_OFF:fl.PT_OFF + 0xC00]
+            plan = fl.plan_images(raw, boot, pt)
+            ver = fl.fw_version(raw)
+            f.say(f"韌體版本：{ver or '看不出來（舊版韌體沒有版本標記）'}")
+            return plan, ver
+
+        def pick_port():
+            p = port
+            if not p or p == "auto":
+                ps = [x for x in fl.list_ports() if x["likely"]]
+                if not ps:
+                    drv = fl.driver_problems()
+                    if drv:
+                        raise RuntimeError(f"找到 {drv[0]['name']}，但驅動沒裝好：先安裝 {drv[0]['chip']} 驅動再試")
+                    raise RuntimeError("找不到 ESP32：確認 USB 線插好（要能傳資料的線，不是只能充電的）")
+                p = ps[0]["port"]
+            # 先把背景程式的 USB 連線放開，不然 esptool 打不開序列埠
+            hold = getattr(self.cm, "USB_HOLD", None)
+            if hold is not None:
+                hold.set()
+                usb = self.cm.LINKS.get("usb")
+                if usb:
+                    usb.close()
+                time.sleep(0.6)
+                if usb:
+                    usb.close()
+            return p
+
+        def done():
+            hold = getattr(self.cm, "USB_HOLD", None)
+            if hold is not None:
+                threading.Timer(1.5, hold.clear).start()   # 等 ESP32 重開機一下再連回去
+        ota = self.try_ota if (mode == "auto" and not erase) else None   # 要全部清除，或指定用 USB：直接燒
+        return self.flasher.flash(pick_port, get_plan, erase_all=erase, on_done=done, try_ota=ota)
 
     # ---- 編譯 → 存 .bin 和原始碼 → （要的話）直接用 OTA 更新 ----
     def start_build(self, flash):
@@ -343,7 +515,7 @@ class App:
             binf = out / "claude_meter.ino.bin"
             if not binf.exists():
                 raise RuntimeError("編譯完了但找不到 .bin")
-            # 輸出：firmware\claude_meter_v1.17.bin ＋ 同一版的原始碼
+            # 輸出：firmware\claude_meter_v1.18.bin ＋ _full.bin（第一次燒錄用）＋ 同一版的原始碼
             fw = src / "firmware"
             fw.mkdir(exist_ok=True)
             dst = fw / f"claude_meter_{ver}.bin"
@@ -352,7 +524,11 @@ class App:
                 for f in SKETCH_FILES:
                     z.write(src / f, f"claude_meter/{f}")
             b["bin"] = str(dst)
-            say(f"已輸出 {dst.name}（{dst.stat().st_size // 1024} KB）和原始碼 zip，在 firmware 資料夾")
+            boot, pt = out / "claude_meter.ino.bootloader.bin", out / "claude_meter.ino.partitions.bin"
+            if boot.exists() and pt.exists():          # 完整韌體：第一次燒錄、GitHub Releases 用
+                (fw / f"claude_meter_{ver}_full.bin").write_bytes(
+                    self.fl.merge_full(dst.read_bytes(), boot.read_bytes(), pt.read_bytes()))
+            say(f"已輸出 {dst.name}（{dst.stat().st_size // 1024} KB）、_full.bin 和原始碼 zip，在 firmware 資料夾")
             if not flash:
                 b.update(state="done", msg=f"完成：firmware\\{dst.name}")
                 return
@@ -483,6 +659,12 @@ class App:
             os.startfile(str(BASE))
         elif a == "browser":
             webbrowser.open(self.url)
+        elif a.startswith("driver_"):                      # 打開驅動程式下載頁（只開固定的網址）
+            url = self.fl.DRIVER_URL.get(a[7:])
+            if url:
+                webbrowser.open(url)
+        elif a == "devmgr" and os.name == "nt":
+            subprocess.Popen(["devmgmt.msc"], shell=True)
 
 
 def cm_no_window():
@@ -542,6 +724,24 @@ def make_handler(app):
                 b["progress"] = app.progress
                 b["cli"] = bool(find_arduino_cli())
                 return self.j(b)
+            if u.path == "/app/flash/ports":
+                return self.j(app.ports_info())
+            if u.path == "/app/flash/release":
+                if method == "POST" or app.release.get("state") == "idle":
+                    app.check_release()
+                return self.j(dict(app.release, repo=app.repo()))
+            if u.path == "/app/flash":
+                if method == "POST":
+                    src = q.get("src", "bundled")
+                    if src == "file" and not body:
+                        return self.j({"ok": 0, "err": "沒有收到檔案"})
+                    ok = app.start_flash(src, q.get("port", "auto"), q.get("erase") == "1", body, q.get("name", ""),
+                                         q.get("mode", "auto"))
+                    return self.j({"ok": int(ok), "err": "" if ok else "已經在燒錄了"})
+                f = dict(app.flasher.st)
+                f["tail"] = f.pop("lines")[-8:]
+                f["bundled"] = app.bundled_fw()
+                return self.j(f)
             if u.path == "/app/set":
                 app.set_cfg(q)
                 return self.j({"ok": 1})

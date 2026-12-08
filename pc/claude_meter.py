@@ -299,6 +299,7 @@ class UsbLink:
 
 
 LINKS = {}       # App 用：目前的 USB / WiFi 連線
+USB_HOLD = threading.Event()   # App 在用 USB 燒錄韌體：先放開序列埠，燒完才重新連
 
 
 # ---------------------------------------------------------------- WiFi 連線
@@ -888,7 +889,12 @@ def main(argv=None, stop=None):
 
     while not (stop and stop.is_set()):
         try:
-            if not a.dry_run and not a.no_usb and not usb.is_open() and time.time() >= next_port_try:
+            if USB_HOLD.is_set():
+                if usb.is_open():
+                    usb.close()
+                    print("USB 先放開（App 正在燒錄韌體）")
+                next_port_try = time.time() + 2
+            elif not a.dry_run and not a.no_usb and not usb.is_open() and time.time() >= next_port_try:
                 next_port_try = time.time() + 5
                 port = a.port or find_port()
                 if port:
@@ -1015,7 +1021,7 @@ def main(argv=None, stop=None):
                 print(line, end="")
             else:
                 data = line.encode("ascii", "replace")
-                if usb.is_open() and not usb.write(data):
+                if usb.is_open() and not USB_HOLD.is_set() and not usb.write(data):
                     print("USB 斷線，5 秒後重新尋找")
                 if net:
                     net.send(data)
