@@ -8,6 +8,7 @@ import threading
 import time
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")       # Windows CI 的主控台是 cp1252，印中文會出錯
 tmp = Path(tempfile.mkdtemp())
 os.environ["CLAUDE_METER_DATA"] = str(tmp / "data")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pc"))
