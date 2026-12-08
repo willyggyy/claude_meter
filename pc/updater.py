@@ -7,6 +7,7 @@
   4. 開新的 exe（帶 --updated，會等舊的關掉再接手），舊的結束；新的啟動後刪掉 .old.exe
 私人存放庫：app_settings.json 放 "gh_token"（GitHub 只能讀這個 repo 的 fine-grained token）。
 """
+import hashlib
 import json
 import re
 import urllib.request
@@ -57,12 +58,27 @@ def latest_app(repo, token="", timeout=15):
         raise RuntimeError(f"{j.get('tag_name', '最新版')} 裡沒有 {EXE}")
     return {"ver": j.get("tag_name", ""), "size": a.get("size", 0), "page": j.get("html_url", ""),
             "url": a["url"] if token else a["browser_download_url"],      # 私人 repo 要走 API 網址＋token
-            "notes": (j.get("body") or "")[:1500]}
+            "notes": (j.get("body") or "")[:1500], "sha256": sha256_of(a)}
 
 
-def download(url, dst, token="", progress=None, timeout=60):
+def sha256_of(asset):
+    """GitHub 給每個 Release 檔案的 SHA-256（"digest": "sha256:..."）；舊的 Release 沒有就回傳空字串"""
+    d = str(asset.get("digest") or "")
+    return d[7:].lower() if re.fullmatch(r"sha256:[0-9a-fA-F]{64}", d) else ""
+
+
+def trusted_url(url):
+    """只從 GitHub（或測試用的假伺服器）下載"""
+    return url.startswith(("https://github.com/", "https://api.github.com/")) or url.startswith(API.rstrip("/") + "/")
+
+
+def download(url, dst, token="", progress=None, timeout=60, sha256=""):
+    """sha256：GitHub 給的雜湊，有的話下載完一定要對得上才用"""
+    if not trusted_url(url):
+        raise RuntimeError("下載網址不是 GitHub，不下載")
     dst = Path(dst)
     tmp = dst.with_suffix(".part")
+    h = hashlib.sha256()
     with _open(url, token, raw=True, timeout=timeout) as r, open(tmp, "wb") as f:
         total, done = int(r.headers.get("Content-Length") or 0), 0
         while True:
@@ -70,12 +86,16 @@ def download(url, dst, token="", progress=None, timeout=60):
             if not b:
                 break
             f.write(b)
+            h.update(b)
             done += len(b)
             if progress:
                 progress(done, total)
     if total and done != total:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"下載不完整（{done}/{total} bytes）")
+    if sha256 and h.hexdigest() != sha256.lower():
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError("下載到的檔案跟 GitHub 上的不一樣（SHA-256 不符），不更新")
     with open(tmp, "rb") as f:
         head = f.read(2)
     if head != b"MZ":                                 # 先關檔再刪（Windows 不能刪開著的檔案）

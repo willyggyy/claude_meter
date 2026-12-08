@@ -10,14 +10,17 @@ on:
   pull_request:
   workflow_dispatch:
 
+# 預設只能讀；只有建立 Release 的那一步可以寫
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   firmware:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: 檢查設定網頁兩份一樣（web_page.h ↔ pc/settings_page.html）
         run: python3 tests/test_web_page_sync.py
       - uses: arduino/setup-arduino-cli@v2
@@ -72,6 +75,8 @@ jobs:
         working-directory: pc
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: firmware
@@ -108,8 +113,13 @@ jobs:
             Start-Sleep 1
             try { $s = Invoke-RestMethod http://127.0.0.1:47812/app/status; $f = Invoke-RestMethod http://127.0.0.1:47812/app/flash; $ok = $true; break } catch {}
           }
+          # 別的網站不能叫本機 App 做事（CSRF）：帶別的 Origin 要 403、改設定的網址用 GET 要 405
+          $csrf = 0; $get = 0
+          try { Invoke-WebRequest -UseBasicParsing -Method Post -Uri http://127.0.0.1:47812/app/do?a=poll -Headers @{ Origin = "https://evil.example" } | Out-Null } catch { $csrf = [int]$_.Exception.Response.StatusCode }
+          try { Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:47812/app/set?autostart=0 | Out-Null } catch { $get = [int]$_.Exception.Response.StatusCode }
           Stop-Process $p -Force
           if (-not $ok) { Write-Host "exe 沒有回應"; exit 1 }
+          if ($csrf -ne 403 -or $get -ne 405) { Write-Host "本機伺服器沒擋住跨站請求：$csrf $get"; exit 1 }
           Write-Host "App $($s.ver)，內附韌體 $($f.bundled.ver)"
           if ($f.bundled.ver -ne $s.ver) { exit 1 }
           $left = @("app_settings.json", "usage_cache.json", "meter_log.txt", "lifetime.json", "webview_data") | Where-Object { Test-Path "dist\$_" }
@@ -126,6 +136,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [firmware, app]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:

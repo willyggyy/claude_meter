@@ -12,6 +12,7 @@ ClaudeMeter — Claude 用量顯示器的電腦端 App
 打包成 exe：雙擊 build_app.bat（會產生 ClaudeMeter.exe）
 直接跑：pythonw claude_meter_app.pyw
 """
+import hashlib
 import io
 import json
 import os
@@ -48,7 +49,7 @@ APP_CFG = DATA / "app_settings.json"
 LOG_FILE = DATA / "meter_log.txt"
 SINGLE_PORT = 47811
 WEB_PORT = 47812
-VERSION = "v1.24"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
+VERSION = "v1.25"         # 跟韌體同一個版本號：小更新 +1，大改版才進 v2
 
 # ---------------------------------------------------------------- 記錄：print 的東西都收起來（視窗裡看得到，也寫一份到檔案）
 LOG_LINES, LOG_LOCK = [], threading.Lock()
@@ -351,7 +352,7 @@ class App:
 
         def run():
             try:
-                tag, name, url = self.fl.latest_release(self.repo())
+                tag, name, url, _ = self.fl.latest_release(self.repo())
                 self.release = {"state": "ok", "ver": tag, "name": name, "url": url}
             except urllib.error.HTTPError as e:
                 why = "還沒有發布任何版本，或存放庫是私人的" if e.code == 404 else f"錯誤 {e.code}"
@@ -398,7 +399,7 @@ class App:
             new = BASE / "ClaudeMeter.new.exe"
             try:
                 print(f"[{datetime.now():%H:%M:%S}] 下載 App {info['ver']}…")
-                updater.download(info["url"], new, self.cfg.get("gh_token", ""), prog)
+                updater.download(info["url"], new, self.cfg.get("gh_token", ""), prog, sha256=info.get("sha256", ""))
                 self.upd["state"] = "installing"
                 (BASE / "flash_selftest.txt").unlink(missing_ok=True)
                 # 開自己的 exe 一定要帶 PYINSTALLER_RESET_ENVIRONMENT：不然新的會借用舊的解壓資料夾（跑到舊的程式），
@@ -491,12 +492,12 @@ class App:
             elif src == "github":
                 f.st.update(state="download", msg="查詢 GitHub 最新版…")
                 try:
-                    tag, name, url = fl.latest_release(self.repo())
+                    tag, name, url, sha = fl.latest_release(self.repo())
                 except urllib.error.HTTPError as e:
                     raise RuntimeError(f"GitHub 找不到 {self.repo()} 的韌體（{'還沒有發布版本，或存放庫是私人的' if e.code == 404 else e.code}）")
                 cache = DATA / "firmware_cache" / name
                 old = cache.read_bytes() if cache.exists() else b""
-                if fl.is_full(old) or fl.is_app(old):
+                if (fl.is_full(old) or fl.is_app(old)) and (not sha or hashlib.sha256(old).hexdigest() == sha):
                     raw = old
                     f.say(f"用已下載的 {name}（{tag}）")
                 else:
@@ -504,7 +505,7 @@ class App:
 
                     def prog(n, t):
                         f.st["msg"] = f"下載 {name} " + (f"{n * 100 // t}%" if t else f"{n // 1024} KB")
-                    raw = fl.download(url, cache, prog)
+                    raw = fl.download(url, cache, prog, sha256=sha)
             else:
                 raw = data or b""
                 f.say(f"使用選擇的檔案 {fname}（{len(raw) // 1024} KB）")
@@ -811,8 +812,27 @@ def make_handler(app):
             n = int(self.headers.get("Content-Length") or 0)
             return self.rfile.read(n) if n else b""
 
+        def allowed(self, method):
+            """只接受自己這個網頁的請求：擋掉別的網站偷偷叫本機（CSRF）和 DNS rebinding"""
+            port = self.server.server_address[1]
+            mine = (f"127.0.0.1:{port}", f"localhost:{port}")
+            if (self.headers.get("Host") or "").lower() not in mine:
+                return False
+            if method == "POST":
+                o = self.headers.get("Origin")
+                if o is not None and o.lower() not in tuple("http://" + h for h in mine):
+                    return False
+                if (self.headers.get("Sec-Fetch-Site") or "same-origin") not in ("same-origin", "none"):
+                    return False
+            return True
+
         def route(self, method):
+            if not self.allowed(method):
+                self.close_connection = True              # 不讀請求內容，直接斷線
+                return self.send(403, "application/json", b'{"ok":0,"err":"forbidden"}', {"Connection": "close"})
             u = urllib.parse.urlparse(self.path)
+            if method != "POST" and u.path in ("/app/set", "/app/do"):     # 會改東西的只收 POST
+                return self.j({"ok": 0, "err": "POST only"}, 405)
             q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
             body = self.body() if method == "POST" else None
             if u.path == "/":
