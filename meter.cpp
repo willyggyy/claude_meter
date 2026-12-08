@@ -12,6 +12,7 @@
 //  第一次燒錄：電腦端 ClaudeMeter App「第一次燒錄（USB）」直接燒完整韌體，不用 Arduino IDE（v1.18 起）
 //  韌體更新：之後在設定網頁最下面上傳 .bin，不用插線燒（Partition Scheme 要選有 OTA 的，例如 Default 4MB with spiffs）
 //  其他：換頁轉場特效、用量到 100% 跳 GAME OVER、吉祥物上下左右位置、字型風格（都在設定網頁）
+//  第 1 頁錶盤主題：經典、指針、圓環、像素、復古 VU、極簡大字（設定網頁「錶盤主題」，程式在 dials.h）
 //  第 4 頁：系統資訊（記憶體、運行時間、韌體版本、GAME OVER 次數、累計 token）
 //  螢幕變暗（吉祥物睡著）時：輕按一下按鈕先亮起來，不會換頁
 //  背光：BL 接 GPIO19，吉祥物睡著（閒置 5 分鐘）時自動調暗
@@ -30,7 +31,7 @@
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include "fonts_gen.h"
-#define FW_VERSION "v1.20"   // 小更新 +1；大改版才進 v2
+#define FW_VERSION "v1.21"   // 小更新 +1；大改版才進 v2
 // App 的「第一次燒錄」從 .bin 裡找這串字來認版本（開機時也會印出來，所以不會被編譯器拿掉）
 static const char FW_TAG[] = "CLAUDEMETER_FW=" FW_VERSION;
 
@@ -47,7 +48,7 @@ static const char *HOSTNAME = "claude-meter"; // http://claude-meter.local
 
 // ---------------- 所有可調的設定（設定網頁可以即時改，存在 ESP32 裡） ----------------
 struct Settings {
-  uint16_t ver = 7;
+  uint16_t ver = 8;
   // 亮度、畫質
   int16_t bri = 100, sbr = 15, sat = 130, con = 110, gam = 0;
   bool black = true;
@@ -81,12 +82,15 @@ struct Settings {
   int8_t goy[6][3] = {};                 //                                    上下
   // ---- 第 7 版新增 ----
   int8_t gzs[6][3] = {};                 // 每段自訂動作各自的大小：100% + 10% × 這個數（-5 ~ +10 → 50% ~ 200%）
+  // ---- 第 8 版新增 ----
+  uint8_t dial = 0;                      // 第 1 頁錶盤主題：0 經典、1 指針、2 圓環、3 像素、4 復古 VU、5 極簡（見 dials.h）
 } S;
 static const int P3_N = 5;
 // 轉場：0 無、1 推移、2 往上推、3 滑入覆蓋、4 淡入淡出、5 百葉窗、6 像素溶解、7 圓形展開、8 CRT 關機、9 隨機
 static const int TR_N = 10;
 static const int FS_N = 6;      // 字型：0 預設、1 像素風、2 7 段 LCD、3 打字機、4 圓潤、5 科幻
-static const int NPAGES = 4;    // 總覽、誰在吃、重置倒數、系統
+static const int NPAGES_MAX = 6; // 總覽、誰在吃、重置倒數、系統、排行榜（電腦端打開才出現）、電腦效能（有送才出現）
+int nPages();
 
 // ---------------- 顏色 ----------------
 constexpr uint16_t C(uint8_t r, uint8_t g, uint8_t b) { return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3); }
@@ -118,6 +122,36 @@ WiFiServer dataSrv(DATA_PORT);
 WiFiClient dataCli;
 bool wifiMode = false, apOn = false, mdnsOn = false;
 uint32_t wifiLostAt = 0;
+// WiFi 連線品質（v1.21）：訊號強度、斷線次數、最後一次斷線原因
+uint16_t wifiDrops = 0;              // 連上之後又斷掉幾次（開機後累計）
+uint8_t wifiWhy = 0;                 // 最後一次斷線原因（ESP-IDF wifi_err_reason_t，0 = 沒有）
+uint32_t wifiUpAt = 0;               // 這次連上的時間（millis）
+int rssiAvg = 0;                     // 平滑過的訊號強度（dBm，0 = 還沒量）
+uint8_t wifiTries = 0;               // 連續重試次數：決定下一次多久後再試
+bool wifiOk() { return wifiMode && WiFi.status() == WL_CONNECTED; }
+// 訊號格數：-1 沒連上、0~3 格（-60 dBm 以上滿格；手機的格數大約也是這樣切）
+int wifiBars() {
+  if (!wifiOk()) return -1;
+  int r = rssiAvg ? rssiAvg : WiFi.RSSI();
+  return r >= -60 ? 3 : r >= -70 ? 2 : r >= -80 ? 1 : 0;
+}
+const char *wifiQuality() {
+  static const char *Q[] = {"BAD", "WEAK", "OK", "GOOD"};
+  int b = wifiBars();
+  return b < 0 ? "OFF" : Q[b];
+}
+// 斷線原因：螢幕只有英文字型，用短的英文；網頁另外翻成中文
+const char *wifiWhyShort(uint8_t r) {
+  switch (r) {
+    case 0: return "";
+    case 2: case 15: case 202: case 204: return "wrong password?";
+    case 201: return "network not found";
+    case 200: case 4: return "signal lost";
+    case 3: return "router dropped us";
+    case 203: return "router refused";
+    default: return "disconnected";
+  }
+}
 
 // 訊息同時送到 USB 和 WiFi 上的電腦（start_meter.bat 視窗會顯示 [ESP32] 開頭）
 void logf(const char *fmt, ...) {
@@ -161,6 +195,55 @@ uint32_t lastHist = 0;
 int page = 0;
 uint32_t hopAt = 0;
 uint32_t switchCount = 0;   // 換頁次數：決定這次要播哪一段花樣
+#include "pc_stats.h"       // 第 5 頁：電腦效能
+
+// ---------------- 排行榜（多台顯示器連動）----------------
+// 電腦端（pc/leaderboard.py）在同一個網路裡跟其他 ClaudeMeter 交換用量、排好名次，每 2 秒送一行：
+//   L s=<0 5小時|1 每週|2 今日token> n=<總人數> r=名次,名字,5h%,週%,今日token,旗標;...   旗標 bit0 = 自己、bit1 = 正在用
+//   L n=0   電腦端關掉排行榜：第 5 頁藏起來
+struct LbRow { uint8_t rank; char name[10]; int8_t u5, uw; uint32_t td; uint8_t fl; };
+static const int LB_ROWS = 5;
+LbRow LB[LB_ROWS];
+uint8_t lbRows = 0, lbN = 0, lbSort = 0;
+uint32_t lbAt = 0;
+bool lbOn() { return lbRows && lbN && millis() - lbAt < 30000; }   // 30 秒沒收到（電腦關了）就收起來
+// 第 5、6 頁只有電腦端有送資料才出現；按鈕換頁、頁首點點、設定網頁都看這裡
+bool pageOn(int p) { return p >= 0 && (p < 4 || (p == 4 && lbOn()) || (p == PC_PAGE && pcFresh())); }
+int nPages() { int n = 0; for (int p = 0; p < NPAGES_MAX; p++) n += pageOn(p); return n; }
+int pageMask() { int m = 0; for (int p = 0; p < NPAGES_MAX; p++) if (pageOn(p)) m |= 1 << p; return m; }
+int nextPage(int p) { for (int i = 1; i <= NPAGES_MAX; i++) { int n = (p + i) % NPAGES_MAX; if (pageOn(n)) return n; } return 0; }
+void parseLbLine(char *s) {
+  uint8_t n = 0, srt = 0, rows = 0;
+  LbRow tmp[LB_ROWS];
+  char *save = nullptr;
+  for (char *tok = strtok_r(s + 2, " ", &save); tok; tok = strtok_r(nullptr, " ", &save)) {
+    char *eq = strchr(tok, '=');
+    if (!eq) continue;
+    *eq = 0;
+    char *v = eq + 1;
+    if (!strcmp(tok, "n")) n = constrain(atoi(v), 0, 255);
+    else if (!strcmp(tok, "s")) srt = constrain(atoi(v), 0, 2);
+    else if (!strcmp(tok, "r")) {
+      char *s2 = nullptr;
+      for (char *item = strtok_r(v, ";", &s2); item && rows < LB_ROWS; item = strtok_r(nullptr, ";", &s2)) {
+        char *f[6] = {};
+        char *s3 = nullptr;
+        int k = 0;
+        for (char *x = strtok_r(item, ",", &s3); x && k < 6; x = strtok_r(nullptr, ",", &s3)) f[k++] = x;
+        if (k < 6) continue;
+        LbRow &R = tmp[rows++];
+        R.rank = constrain(atoi(f[0]), 1, 255);
+        strlcpy(R.name, f[1], sizeof R.name);
+        R.u5 = constrain(atoi(f[2]), -1, 100);
+        R.uw = constrain(atoi(f[3]), -1, 100);
+        R.td = strtoul(f[4], nullptr, 10);
+        R.fl = atoi(f[5]);
+      }
+    }
+  }
+  memcpy(LB, tmp, sizeof(LbRow) * rows);
+  lbRows = rows; lbN = n; lbSort = srt; lbAt = millis();
+}
 
 // ---------------- 序列埠協定 ----------------
 // 每行一筆：U t=<epoch> tz=<秒> ok=1 u5=42.7 r5=<epoch> uw=18 rw=<epoch> td=<今日token> p=名稱,模型,每分鐘;名稱,模型,每分鐘
@@ -221,8 +304,11 @@ void parseLine(char *s) {
 
 void parseColorLine(char *s);
 void blSetup();
+void parseLbLine(char *s);
 void handleLine(char *l) {
   if (l[0] == 'C' && l[1] == ' ') parseColorLine(l);
+  else if (l[0] == 'S' && l[1] == ' ') parsePcLine(l);
+  else if (l[0] == 'L' && l[1] == ' ') parseLbLine(l);
   else parseLine(l);
 }
 struct LineBuf { char b[512]; size_t n = 0; };
@@ -287,7 +373,7 @@ void handleButton() {
     else if (!longDone) {
       if (screenDim()) wakeUntil = m + S.wakeSec * 1000UL;            // 暗著：這一下只把螢幕叫醒，不換頁
       else {
-        page = (page + 1) % NPAGES; hopAt = m ? m : 1; switchCount++;
+        page = nextPage(page); hopAt = m ? m : 1; switchCount++;
         if (wakeUntil && (int32_t)(wakeUntil - m) > 0) wakeUntil = m + S.wakeSec * 1000UL;   // 醒著時操作：延長
       }
     }
@@ -649,19 +735,24 @@ void header(const char *title) {
     spr.drawString(b, 5, 4, 1);
   } else spr.drawString(title, 5, 4, 1);
   // 右上角：頁數點點（頁數變多會自動往左長），WiFi 訊號圖示接在點點左邊
-  const int dot0 = 154 - (NPAGES - 1) * 7;
-  if (wifiMode) {                               // WiFi 訊號小圖示：連上是實心
-    bool ok = WiFi.status() == WL_CONNECTED;
+  const int np = nPages();
+  const int dot0 = 154 - (np - 1) * 7;
+  if (wifiMode) {                               // WiFi 訊號小圖示：實心格數 = 訊號強度；斷線時空心並閃爍
+    int bars = wifiBars();
     int wx = dot0 - 7 - 8;
-    for (int k = 0; k < 3; k++) {
+    bool blinkOff = bars < 0 && (millis() / 500) % 2;
+    for (int k = 0; k < 3 && !blinkOff; k++) {
       int h = 2 + k * 2;
-      if (ok) spr.fillRect(wx + k * 3, 11 - h, 2, h, E(HEADINK));
+      if (k < bars) spr.fillRect(wx + k * 3, 11 - h, 2, h, E(HEADINK));
       else spr.drawRect(wx + k * 3, 11 - h, 2, h, E(C(160, 90, 66)));
     }
+    if (bars == 0) spr.drawPixel(wx, 10, E(HEADINK));       // 0 格：留一個點表示「有連上但很弱」
   }
-  for (int i = 0; i < NPAGES; i++) {
-    if (i == page) spr.fillCircle(dot0 + i * 7, 7, 2, E(HEADINK));
+  for (int p = 0, i = 0; p < NPAGES_MAX; p++) {       // 只畫有出現的頁
+    if (!pageOn(p)) continue;
+    if (p == page) spr.fillCircle(dot0 + i * 7, 7, 2, E(HEADINK));
     else spr.drawCircle(dot0 + i * 7, 7, 2, E(C(160, 90, 66)));
+    i++;
   }
 }
 void localTm(uint32_t ep, struct tm *t) {
@@ -814,42 +905,7 @@ void text(const char *s, int x, int y, uint8_t font, uint16_t col, uint8_t datum
 }
 
 // ---------------- 三頁畫面 ----------------
-void pageOverview() {
-  char b[40];
-  header("CLAUDE USAGE");
-  text("5H SESSION", 6, 19, 1, GRAY);
-  if (D.apiOk) snprintf(b, sizeof b, "%d%%", (int)(D.u5 + 0.5f));
-  else strcpy(b, "--%");
-  text(b, 5, 29, 4, D.apiOk ? lvl(D.u5) : DIM);
-  uint32_t now = nowEpoch();
-  if (D.apiOk && D.r5 > now && now) {
-    uint32_t left = D.r5 - now;
-    snprintf(b, sizeof b, "RESET %luh%02lum", (unsigned long)(left / 3600), (unsigned long)(left / 60 % 60));
-    text(b, 6, 57, 1, LIGHT);
-  } else if (!D.apiOk) text("NO USAGE DATA", 6, 57, 1, DIM);
-  bar(6, 68, 148, 6, D.u5, lvl(D.u5));
-  text("WEEKLY", 6, 79, 1, GRAY);
-  snprintf(b, sizeof b, "%d%%", (int)(D.uw + 0.5f));
-  text(D.apiOk ? b : "--", 154, 79, 1, lvl(D.uw), TR_DATUM);
-  bar(6, 89, 148, 5, D.uw, lvl(D.uw));
-  spr.fillRect(0, 103, 160, 25, S.black ? 0 : E(FOOT));
-  if (D.np && D.p[0].rate) {
-    text("EATING", 6, 107, 1, TEAL);
-    clipTo(D.p[0].name, b, 17);
-    text(b, 6, 117, 1, WHITE_);
-    fmtK(D.p[0].rate, b, sizeof b);
-    text(b, 154, 105, 2, WHITE_, TR_DATUM);
-    text("tok/min", 154, 120, 1, GRAY, TR_DATUM);
-  } else if (D.ce > 0) {
-    text("EATING", 6, 107, 1, TEAL);
-    text("Claude App / Web", 6, 117, 1, WHITE_);
-    snprintf(b, sizeof b, "+%d.%d%%", D.ce / 10, D.ce % 10);
-    text(b, 154, 105, 2, WHITE_, TR_DATUM);
-    text("in 5 min", 154, 120, 1, GRAY, TR_DATUM);
-  } else {
-    text("IDLE - nothing running", 6, 112, 1, DIM);
-  }
-}
+// 第 1 頁（總覽）在 dials.h：有 6 種錶盤主題
 
 void pageEating() {
   char b[40];
@@ -1121,6 +1177,8 @@ void pageReset() {
   }
 }
 
+#include "dials.h"   // 第 1 頁錶盤主題（指針、圓環、像素風…）
+
 String apName() {
   uint8_t m[6];
   WiFi.macAddress(m);
@@ -1176,9 +1234,50 @@ void pageSystem() {
   sysRow(94, "GAME OVER", b, goCount ? RED : LIGHT);
   snprintf(b, sizeof b, "%s  %s", FW_VERSION, fwDate());
   sysRow(105, "FIRMWARE", b);
-  if (wifiMode && WiFi.status() == WL_CONNECTED) snprintf(b, sizeof b, "WiFi %d dBm", (int)WiFi.RSSI());
-  else snprintf(b, sizeof b, "%s", wifiMode ? "WiFi (setup)" : "USB");
+  if (wifiOk()) snprintf(b, sizeof b, "WiFi %ddBm %s", rssiAvg ? rssiAvg : (int)WiFi.RSSI(), wifiQuality());
+  else snprintf(b, sizeof b, "%s", wifiMode ? "WiFi (reconnecting)" : "USB");
   sysRow(116, "LINK", b, linked() ? LIGHT : AMBER);
+}
+
+// 第 5 頁：排行榜（同一個網路裡的其他 ClaudeMeter）
+static const char *LB_SORT[3] = {"5H", "WEEK", "TODAY"};
+void lbValue(const LbRow &R, char *b, size_t n) {
+  if (lbSort == 2) { fmtK(R.td, b, n); return; }
+  int v = lbSort == 0 ? R.u5 : R.uw;
+  if (v < 0) snprintf(b, n, "--"); else snprintf(b, n, "%d%%", v);
+}
+void pageLeaderboard() {
+  char b[24];
+  header("LEADERBOARD");
+  int mine = -1;
+  for (int i = 0; i < lbRows; i++) if (LB[i].fl & 1) mine = i;
+  // 左上：我的名次（右上是吉祥物）
+  text("MY RANK", 6, 19, 1, GRAY);
+  uint8_t rk = mine >= 0 ? LB[mine].rank : 0;
+  if (rk) snprintf(b, sizeof b, "#%u", rk); else strcpy(b, "#-");
+  uint16_t rc = rk == 1 ? AMBER : rk == 2 ? LIGHT : rk == 3 ? C(205, 127, 50) : TEAL;
+  text(b, 5, 29, 4, lbN > 1 ? rc : DIM);
+  if (lbN > 1) snprintf(b, sizeof b, "of %u  by %s", lbN, LB_SORT[lbSort]);
+  else snprintf(b, sizeof b, "looking for others");
+  text(b, 6, 56, 1, lbN > 1 ? LIGHT : AMBER);
+  // 下面：最多 5 列
+  int maxv = 1;                                       // 今日 token 的長條：以第 1 名為滿
+  for (int i = 0; i < lbRows; i++) if ((int)(LB[i].td / 1000) > maxv) maxv = LB[i].td / 1000;
+  for (int i = 0; i < lbRows; i++) {
+    const LbRow &R = LB[i];
+    int y = 69 + i * 11;
+    bool me = R.fl & 1;
+    if (me) spr.fillRoundRect(2, y - 1, 156, 11, 3, E(TEALDK));
+    uint16_t ink = me ? WHITE_ : LIGHT;
+    snprintf(b, sizeof b, "%u", R.rank);
+    text(b, 6, y + 1, 1, R.rank == 1 ? AMBER : GRAY);
+    if (R.fl & 2) spr.fillCircle(19, y + 4, 1, E(GREEN));   // 正在用
+    text(R.name, 23, y + 1, 1, ink);
+    float p = lbSort == 2 ? R.td / 1000.0f * 100 / maxv : (lbSort == 0 ? R.u5 : R.uw);
+    bar(80, y + 3, 44, 4, p < 0 ? 0 : p, lbSort == 2 ? TEALBAR : lvl(p));
+    lbValue(R, b, sizeof b);
+    text(b, 155, y + 1, 1, ink, TR_DATUM);
+  }
 }
 
 void pageWaiting() {
@@ -1203,14 +1302,17 @@ void pageWaiting() {
       char b[40];
       snprintf(b, sizeof b, "trying: %.18s", S.ssid);
       text(b, 6, 96, 1, AMBER);
-      text("(turn on laptop hotspot)", 6, 108, 1, DIM);
+      if (wifiWhy) {
+        snprintf(b, sizeof b, "(%s)", wifiWhyShort(wifiWhy));
+        text(b, 6, 108, 1, DIM);
+      } else text("(turn on laptop hotspot)", 6, 108, 1, DIM);
     } else text("no WiFi saved yet", 6, 96, 1, AMBER);
     return;
   }
   char b[40];                                   // 連上 WiFi 了，等電腦送資料
   text("WAITING", 6, 22, 2, WHITE_);
   text("FOR PC...", 6, 40, 2, WHITE_);
-  snprintf(b, sizeof b, "WiFi: %.18s", S.ssid);
+  snprintf(b, sizeof b, "WiFi: %.12s %ddBm", S.ssid, rssiAvg ? rssiAvg : (int)WiFi.RSSI());
   text(b, 6, 62, 1, GRAY);
   snprintf(b, sizeof b, "IP %s", WiFi.localIP().toString().c_str());
   text(b, 6, 74, 1, LIGHT);
@@ -1272,22 +1374,48 @@ void stopAP() {
 void wifiBegin() {
   if (S.ssid[0]) WiFi.begin(S.ssid, S.pass);
 }
+// 斷線事件：記下原因（自己呼叫 WiFi.disconnect() 重試造成的 8 號不算）
+void onWifiDrop(WiFiEvent_t, WiFiEventInfo_t info) {
+  uint8_t r = info.wifi_sta_disconnected.reason;
+  if (r != 8) wifiWhy = r;
+}
+// 下一次重試要等多久：4 → 8 → 16 → 30 秒（路由器重開機時不會一直狂連，回來後最多 30 秒內接上）
+uint32_t wifiRetryMs() { return wifiTries >= 3 ? 30000UL : 4000UL << wifiTries; }
 void wifiLoop() {
   if (!wifiMode) return;
   static bool was = false;
+  static uint32_t lastRssi = 0;
   bool now = WiFi.status() == WL_CONNECTED;
+  if (now && millis() - lastRssi > 1000) {      // 每秒量一次訊號，平滑一下免得格數一直跳
+    lastRssi = millis();
+    int r = WiFi.RSSI();
+    if (r < 0) rssiAvg = rssiAvg ? (rssiAvg * 3 + r) / 4 : r;
+  }
   if (now && !was) {
-    logf("[wifi] 已連上 %s，IP %s\n", S.ssid, WiFi.localIP().toString().c_str());
+    wifiTries = 0;
+    wifiUpAt = millis();
+    logf("[wifi] 已連上 %s，IP %s，訊號 %d dBm\n", S.ssid, WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
     if (!mdnsOn) { mdnsOn = MDNS.begin(HOSTNAME); if (mdnsOn) MDNS.addService("http", "tcp", 80); }
     configTime(0, 0, "pool.ntp.org", "time.google.com");   // 電腦沒開時時鐘也準
     stopAP();
     wifiLostAt = 0;
   }
   if (!now) {
+    static uint32_t lastTry = 0;
+    if (was) {                                                // 剛斷線
+      wifiDrops++;
+      rssiAvg = 0;
+      logf("[wifi] 斷線（%s），自動重連中…\n", wifiWhyShort(wifiWhy));
+      lastTry = millis();                                     // 系統會先自己重連一次，等一下再手動重試
+    }
     if (was || !wifiLostAt) wifiLostAt = millis();
     if (millis() - wifiLostAt > 8000) startAP();             // 連不上：開設定熱點，同時繼續重試
-    static uint32_t lastTry = 0;
-    if (S.ssid[0] && millis() - lastTry > 15000) { lastTry = millis(); WiFi.disconnect(); wifiBegin(); }
+    if (S.ssid[0] && millis() - lastTry > wifiRetryMs()) {
+      lastTry = millis();
+      if (wifiTries < 255) wifiTries++;
+      WiFi.disconnect();
+      wifiBegin();
+    }
   }
   was = now;
   if (apOn) dns.processNextRequest();
@@ -1322,20 +1450,36 @@ String jsonState() {
   snprintf(b, sizeof b,
     "{\"bri\":%d,\"sbr\":%d,\"sat\":%d,\"con\":%d,\"gam\":%d,\"blk\":%d,\"zoom\":%d,\"cx\":%d,\"oy\":%d,"
     "\"vsw\":%d,\"vch\":%d,\"wpct\":%d,\"wpg\":%d,\"slp\":%d,\"rot\":%d,\"mode\":%d,\"page\":%d,\"p3\":%d,"
-    "\"trans\":%d,\"tms\":%d,\"gov\":%d,\"fst\":%d,\"fsc\":%d,\"wake\":%d,"
+    "\"trans\":%d,\"tms\":%d,\"gov\":%d,\"fst\":%d,\"fsc\":%d,\"wake\":%d,\"dial\":%d,"
     "\"up\":%lu,\"goc\":%u,\"lt\":%llu,\"mheap\":%u,\"ver\":\"%s\",\"trial\":%d,"
     "\"ssid\":\"%s\",\"wifi\":%d,\"ip\":\"%s\",\"ap\":%d,\"apName\":\"%s\","
+    "\"rssi\":%d,\"wdrop\":%u,\"wwhy\":%u,\"wup\":%lu,"
     "\"pc\":%d,\"age\":%lu,\"ok\":%d,\"u5\":%.1f,\"uw\":%.1f,\"proj\":\"%s\","
-    "\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"l5\":%lu,\"lw\":%lu,\"fw\":\"%s %s\"}",
+    "\"np\":%d,\"pgm\":%d,\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"l5\":%lu,\"lw\":%lu,\"fw\":\"%s %s\"}",
     S.bri, S.sbr, S.sat, S.con, S.gam, S.black, S.zoom, S.cx, S.oy, S.varOnSwitch, S.varChance, S.worryPct, S.worryPages,
-    S.sleepMin, S.rot, S.mode, page, S.p3, S.trans, S.tms, S.gameOver, S.fst, S.fsc, S.wakeSec,
+    S.sleepMin, S.rot, S.mode, page, S.p3, S.trans, S.tms, S.gameOver, S.fst, S.fsc, S.wakeSec, S.dial,
     (unsigned long)(esp_timer_get_time() / 1000000ULL), (unsigned)goCount, (unsigned long long)lifeTok, (unsigned)ESP.getMinFreeHeap(), FW_VERSION, trialOn ? 1 : 0,
     jsonEsc(S.ssid).c_str(), WiFi.status() == WL_CONNECTED,
-    WiFi.localIP().toString().c_str(), apOn, apName().c_str(), linked(), (unsigned long)age, D.apiOk, D.u5, D.uw,
+    WiFi.localIP().toString().c_str(), apOn, apName().c_str(),
+    wifiOk() ? (rssiAvg ? rssiAvg : (int)WiFi.RSSI()) : 0, (unsigned)wifiDrops, (unsigned)wifiWhy,
+    (unsigned long)(wifiOk() ? (millis() - wifiUpAt) / 1000 : 0), linked(), (unsigned long)age, D.apiOk, D.u5, D.uw,
     D.np ? jsonEsc(D.p[0].name).c_str() : (D.ce > 0 ? "App / Web" : ""),
-    fps, (unsigned)ESP.getFreeHeap(), fsOk ? (unsigned)LittleFS.usedBytes() : 0, fsOk ? (unsigned)LittleFS.totalBytes() : 0,
+    nPages(), pageMask(), fps, (unsigned)ESP.getFreeHeap(), fsOk ? (unsigned)LittleFS.usedBytes() : 0, fsOk ? (unsigned)LittleFS.totalBytes() : 0,
     otaReady(), (unsigned long)ri.left5, (unsigned long)ri.leftW, __DATE__, __TIME__);
   return String(b);
+}
+// 排行榜：{"on":1,"n":4,"s":0,"age":2,"rows":[{"r":1,"name":"Alex","u5":72,"uw":61,"td":3400000,"me":0,"eat":1},...]}
+String jsonLb() {
+  String o = String("{\"on\":") + (lbOn() ? 1 : 0) + ",\"n\":" + lbN + ",\"s\":" + lbSort +
+             ",\"age\":" + (lbAt ? (millis() - lbAt) / 1000 : 0) + ",\"rows\":[";
+  for (int i = 0; i < lbRows; i++) {
+    const LbRow &R = LB[i];
+    char b[160];
+    snprintf(b, sizeof b, "%s{\"r\":%u,\"name\":\"%s\",\"u5\":%d,\"uw\":%d,\"td\":%lu,\"me\":%d,\"eat\":%d}",
+             i ? "," : "", R.rank, jsonEsc(R.name).c_str(), R.u5, R.uw, (unsigned long)R.td, R.fl & 1, (R.fl >> 1) & 1);
+    o += b;
+  }
+  return o + "]}";
 }
 // 自訂吉祥物清單：{"slots":{"idle_1":{"n":6,"w":16,"h":24,"b":1674,"x":0,"y":0},...},"fsu":..,"fst":..}
 String jsonClips() {
@@ -1553,6 +1697,7 @@ void setupWeb() {
   web.on("/api/scan", HTTP_GET, [] { sendJson(200, jsonScan()); });
   web.on("/api/wifi", HTTP_POST, [] { sendJson(200, apiWifi(webParams())); });
   web.on("/api/clips", HTTP_GET, [] { sendJson(200, jsonClips()); });
+  web.on("/api/lb", HTTP_GET, [] { sendJson(200, jsonLb()); });
   web.on("/api/clip/del", HTTP_POST, [] { sendJson(200, apiClipDel(webParams())); });
   web.on("/api/clip", HTTP_POST, [] { if (upOk) sendJson(200, jsonClips()); else sendJson(400, errJson(upErr)); }, [] {
     HTTPUpload &u = web.upload();                        // multipart，檔名 = 欄位名稱，例如 work_2.cms
@@ -1645,6 +1790,7 @@ void rpcRequest(int id, const String &method, const String &url, long bodyLen) {
   else if (path == "/api/scan") rpcReply(id, 200, jsonScan());
   else if (path == "/api/wifi") rpcReply(id, 200, apiWifi(p));
   else if (path == "/api/clips") rpcReply(id, 200, jsonClips());
+  else if (path == "/api/lb") rpcReply(id, 200, jsonLb());
   else if (path == "/api/clip/del") rpcReply(id, 200, apiClipDel(p));
   else if (path == "/api/gameover") { triggerGameOver(1, false); rpcReply(id, 200, String("{\"ok\":1}")); }
   else if (path == "/api/reboot") { rpcReply(id, 200, String("{\"ok\":1}")); rebootAt = millis() + 300; }
@@ -1716,9 +1862,11 @@ void loadSettings() {
     S = def;
     prefs.getBytes("cfg", &S, L);
     if (S.ver < 3 || S.ver > def.ver) S = def;
+    if (S.ver < 8) S.dial = def.dial;           // 第 8 版才有錶盤主題
     S.ver = def.ver;
     if (S.p3 >= P3_N) S.p3 = def.p3;
     if (S.fst >= FS_N) S.fst = 0;
+    if (S.dial >= DIAL_N) S.dial = 0;
   } else {
     S = def;
     S.sat = prefs.getShort("sat", S.sat);
@@ -1757,7 +1905,7 @@ bool setKey(const char *k, int v) {
   else if (!strcmp(k, "oy")) S.oy = constrain(v, -24, 24);
   else if (!strcmp(k, "trans")) {              // 選了轉場就換一頁給你看
     S.trans = constrain(v, 0, TR_N - 1);
-    if (S.trans && D.have) { page = (page + 1) % NPAGES; hopAt = millis() | 1; switchCount++; }
+    if (S.trans && D.have) { page = nextPage(page); hopAt = millis() | 1; switchCount++; }
   }
   else if (!strcmp(k, "fst")) S.fst = constrain(v, 0, FS_N - 1);
   else if (!strcmp(k, "fsc")) S.fsc = v ? 1 : 0;
@@ -1781,7 +1929,7 @@ bool setKey(const char *k, int v) {
   else if (!strcmp(k, "vsw")) S.varOnSwitch = v != 0;
   else if (!strcmp(k, "vch")) S.varChance = constrain(v, 0, 100);
   else if (!strcmp(k, "wpct")) S.worryPct = constrain(v, 0, 100);
-  else if (!strcmp(k, "wpg")) S.worryPages = v & 15;
+  else if (!strcmp(k, "wpg")) S.worryPages = v & 63;
   else if (!strcmp(k, "slp")) S.sleepMin = constrain(v, 1, 120);
   else if (!strcmp(k, "rot")) S.rot = (v == 3) ? 3 : 1;
   else if (!strcmp(k, "mode")) S.mode = v ? 1 : 0;
@@ -1789,7 +1937,11 @@ bool setKey(const char *k, int v) {
     uint8_t n = constrain(v, 0, P3_N - 1);
     if (n != S.p3) { S.p3 = n; if (page != 2) { page = 2; hopAt = millis() | 1; switchCount++; } }
   }
-  else if (!strcmp(k, "page")) { page = constrain(v, 0, NPAGES - 1); hopAt = millis() | 1; switchCount++; return true; }
+  else if (!strcmp(k, "dial")) {               // 換錶盤主題：跳到第 1 頁，指針從 0 掃上來
+    uint8_t n = constrain(v, 0, DIAL_N - 1);
+    if (n != S.dial) { S.dial = n; dialKick(); if (page != 0) { page = 0; hopAt = millis() | 1; switchCount++; } }
+  }
+  else if (!strcmp(k, "page")) { page = pageOn(v) ? v : 0; hopAt = millis() | 1; switchCount++; return true; }
   else return false;
   return true;
 }
@@ -2045,6 +2197,8 @@ void setup() {
     WiFi.setHostname(HOSTNAME);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
+    WiFi.setAutoReconnect(true);
+    WiFi.onEvent(onWifiDrop, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
     if (S.ssid[0]) wifiBegin();
     else startAP();                             // 還沒設定過 WiFi：直接開設定熱點
     wifiLostAt = millis();
@@ -2059,7 +2213,7 @@ void setup() {
 void loop() {
   readSerial();
   if (rebootAt && (int32_t)(millis() - rebootAt) > 0) ESP.restart();
-  if (wifiApplyAt && (int32_t)(millis() - wifiApplyAt) > 0) { wifiApplyAt = 0; WiFi.disconnect(); wifiBegin(); wifiLostAt = millis(); }
+  if (wifiApplyAt && (int32_t)(millis() - wifiApplyAt) > 0) { wifiApplyAt = 0; wifiWhy = 0; wifiTries = 0; WiFi.disconnect(); wifiBegin(); wifiLostAt = millis(); }
   readNet();
   wifiLoop();
   handleButton();
@@ -2086,7 +2240,7 @@ void loop() {
       memcpy(oldSpr.getPointer(), spr.getPointer(), SW * SH * 2);   // spr 裡還是上一張畫面
       trOn = true;
       trStart = m;
-      trDir = ((page - shownPage + NPAGES) % NPAGES == 1) ? 1 : -1;
+      trDir = (page == nextPage(shownPage)) ? 1 : -1;   // 跳過沒出現的頁也算往前
       trType = S.trans == TR_N - 1 ? 1 + esp_random() % (TR_N - 2) : S.trans;
     }
     if (otaShow && otaShowUntil && (int32_t)(m - otaShowUntil) > 0) otaShow = false;   // 失敗訊息顯示完了
@@ -2096,13 +2250,16 @@ void loop() {
       blWrite(pctToDuty(S.bri));                         // 螢幕原本暗著也要看得到進度
       return;
     }
+    if (!pageOn(page)) page = 0;                        // 排行榜／電腦效能收起來了（電腦端關掉或離線）：回第 1 頁
     shownPage = dataPage ? page : -1;
     spr.fillSprite(S.black ? 0 : E(BG));
     if (!dataPage) pageWaiting();                        // 沒資料，或 WiFi 連不上（要顯示設定熱點）
     else if (page == 0) pageOverview();
     else if (page == 1) pageEating();
     else if (page == 2) pageReset();
-    else pageSystem();
+    else if (page == 3) pageSystem();
+    else if (page == PC_PAGE) pagePcStats();
+    else pageLeaderboard();
     drawMascot();
     if (trOn) {
       uint32_t dur = trType == 8 ? S.tms * 2 : S.tms;     // CRT 分兩段，給它兩倍時間
