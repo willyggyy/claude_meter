@@ -74,19 +74,18 @@ main{max-width:none!important;margin:0!important;padding:8px 0 96px!important}
 #totop{left:80px}}
 /* 寬螢幕：右邊一欄固定顯示顯示器的即時畫面 */
 @media(min-width:1180px){
-body.side .wrap{grid-template-columns:minmax(0,680px) 340px}
-body.side aside#side{display:block;animation:sideIn .22s var(--ease);position:sticky;top:calc(var(--hh,56px) + 24px);align-self:start;margin-top:24px;padding-left:28px;border-left:1px solid var(--line);min-height:calc(100vh - var(--hh,56px) - 48px)}
-.sh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:10px}.sh span{flex:1}
-.sh i{font-style:normal;font-variant-numeric:tabular-nums}.sh i::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}.sh i:empty{display:none}
-#sdock{border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;background:#000;aspect-ratio:160/128;cursor:pointer}
-#sdock #mirror{position:static;display:block!important;padding:0;border:0;border-radius:0;box-shadow:none;background:#000}
-#sdock #mirror .mh{display:none}#sdock #mcv{width:100%;height:auto;border-radius:0}#sdock #mnote{padding:6px 10px;background:var(--card)}
-#spg{margin:12px 0 4px;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#spg button{padding:0;min-height:32px;font-size:13px}
-#side h4{font-size:13px;font-weight:500;color:var(--mute);margin:22px 0 4px}
-#sstat{display:block}#sstat div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
-#sstat div:last-child{border-bottom:0}#sstat span{color:var(--mute)}#sstat b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#sideBtn{display:inline-flex!important}body.side #sideBtn{background:var(--bg2);color:var(--ink)}}
-@keyframes sideIn{from{opacity:0;transform:translateX(16px)}}
+.wrap{grid-template-columns:minmax(0,680px) 300px}
+aside#side{display:block;position:sticky;top:calc(var(--hh,56px) + 24px);align-self:start;margin-top:24px;padding-left:28px;border-left:1px solid var(--line);min-height:calc(100vh - var(--hh,56px) - 48px)}
+#spg{margin:8px 0 10px;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#spg button{padding:0;min-height:34px;font-size:13px}
+#sopen{width:100%}
+#side h4{font-size:13px;font-weight:500;color:var(--mute);margin:26px 0 4px}
+#sstat div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+#sstat div:last-child{border-bottom:0}#sstat span{color:var(--mute);white-space:nowrap}#sstat b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(min-width:900px){#sideBtn{display:inline-flex!important}}
+/* 另開的即時畫面小視窗：只留畫面 */
+body.lv{padding:0!important;background:#000;overflow:hidden}body.lv>*{display:none!important}
+body.lv>#mirror{display:flex!important;flex-direction:column;position:fixed;inset:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#000}
+body.lv #mirror .mh{display:none}body.lv #mcv{flex:1;width:100%;height:auto;min-height:0;object-fit:contain;border-radius:0}body.lv #mnote{padding:6px 10px;color:#ccc}
 #sideBtn{display:none;align-items:center;font:inherit;font-size:13px;font-weight:500;color:var(--ink2);background:none;border:1px solid var(--line);border-radius:var(--rs);padding:0 10px;height:30px;cursor:pointer}#sideBtn:hover{background:var(--bg2)}
 main{max-width:640px;margin:0 auto;padding:12px 16px 96px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:16px 0}
@@ -356,7 +355,7 @@ main{padding:4px 12px calc(96px + env(safe-area-inset-bottom))}
 <div class="prog" id="otaProg" style="display:none"><i></i></div>
 <p class="note" id="otaMsg"></p></div>
 </section>
-</main><aside id="side"><div class="sh"><span>顯示器即時畫面</span><i id="sfps"></i><button class="btn small" id="spause" type="button" title="關閉">✕</button></div><div id="sdock"></div><div class="seg" id="spg"></div><h4>用量</h4><div id="sstat"></div></aside></div>
+</main><aside id="side"><h4 style="margin-top:0">顯示器現在顯示</h4><div class="seg" id="spg"></div><button class="btn" id="sopen" type="button">開即時畫面視窗</button><h4>用量</h4><div id="sstat"></div></aside></div>
 <div id="mirror" style="display:none"><div class="mh"><b>即時畫面</b><span id="mfps"></span><button id="mclose" title="關閉">✕</button></div><canvas id="mcv" width="160" height="128"></canvas><div id="mnote"></div></div>
 <div id="toast"></div>
 <button id="totop" type="button" title="回到最上面">↑</button>
@@ -387,7 +386,7 @@ const EN={
 '要更新顯示器的韌體嗎？':'Update the display\'s firmware?','方法：USB 線完整燒錄':'Method: full USB flash','方法：能用 OTA 就用 OTA，不行再用 USB 線完整燒錄':'Method: OTA if possible, otherwise a full USB flash','（會全部清除：WiFi、設定、自訂 GIF）':'(Erases everything: WiFi, settings, custom GIFs)','（WiFi、設定、自訂 GIF 會保留）':'(WiFi, settings and custom GIFs are kept)','大約 30 秒～3 分鐘，過程中不要拔線。':'Takes about 30 s to 3 min. Don\'t unplug the cable.',
 '要編譯目前資料夾裡的程式，然後直接更新顯示器嗎？更新時不要拔電。':'Build the code in this folder and update the display now? Don\'t unplug it during the update.','沒辦法開始':'Couldn\'t start','更新完成！':'Update complete!',
 // 狀態
-'狀態':'Status','顯示器即時畫面':'Live display','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
+'狀態':'Status','顯示器現在顯示':'Display is showing','開即時畫面視窗':'Open live view window','即時畫面':'Live view','即時畫面':'Live view','第 1 頁':'Page 1','第 2 頁':'Page 2','第 3 頁':'Page 3','第 4 頁':'Page 4','第 4 頁（系統）':'Page 4 (system)',
 'WiFi':'WiFi','電腦':'PC','正在吃':'Working on','沒有':'Nothing','累計 token':'Total tokens','—（電腦端還沒送）':'— (not sent by the PC yet)','運行時間':'Uptime','畫面':'Screen','記憶體':'Memory','韌體':'Firmware','未連線':'Not connected','還沒連過':'Never connected','沒有連上':'Not connected',
 '連不上顯示器':'Can\'t reach the display','看螢幕！':'Look at the screen!',
 // 字型
@@ -1347,21 +1346,18 @@ setInterval(tick,600);
 {let t=0;try{t=+(localStorage.cmTab||0)}catch(e){}const h=location.hash&&q(location.hash);if(h){const p=h.closest('.pane');if(p)t=panes.indexOf(p)}show(t>=0&&t<panes.length?t:0,1)}
 const hh=()=>document.documentElement.style.setProperty('--hh',q('header').offsetHeight+'px');addEventListener('resize',hh);addEventListener('cm-lang',()=>setTimeout(hh));hh();
 q('#totop').addEventListener('click',()=>scrollTo({top:0,behavior:calm?'auto':'smooth'}));
-// 寬螢幕右欄：即時畫面一直開著（分頁切走或按暫停就停，不讓顯示器白忙）
-const wide=matchMedia('(min-width:1180px)'),mir=q('#mirror'),home=mir.parentNode,dock=q('#sdock');let shown=false;try{shown=localStorage.cmSide==='1'}catch(e){}
+// 寬螢幕右欄：切頁按鈕＋用量；即時畫面另外開一個小視窗（電腦上），手機還是浮在右下角
+const wide=matchMedia('(min-width:1180px)'),desk=matchMedia('(min-width:900px)');
 const pgs=qa('[data-pg]').filter(b=>!b.closest('#spg')),spg=q('#spg');
 pgs.forEach((b,k)=>{const n=document.createElement('button');n.type='button';n.textContent=k+1;n.title=b.textContent;n.addEventListener('click',()=>b.click());spg.appendChild(n)});
-function want(){return wide.matches&&shown&&!document.hidden}
-function sync(){const w=wide.matches;document.body.classList.toggle('wide',w);document.body.classList.toggle('side',w&&shown);
-  if(w&&mir.parentNode!==dock)dock.appendChild(mir);if(!w&&mir.parentNode!==home){home.appendChild(mir);if(cmMir.on())q('#mclose').click()}
-  if(want())cmMir.open();else if(w)cmMir.stop()}
-// 右欄平常收著，按「即時畫面」才打開；寬螢幕時卡片裡的即時畫面按鈕也改成開右欄
-const flip=v=>{shown=v;try{localStorage.cmSide=v?'1':'0'}catch(e){}sync();side()};
-q('#sideBtn').addEventListener('click',()=>flip(!shown));q('#spause').addEventListener('click',()=>flip(false));
-document.addEventListener('click',e=>{if(wide.matches&&e.target.closest('.mirrorBtn')){e.stopImmediatePropagation();flip(!shown)}},true);
-wide.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);sync();
+if(location.hash==='#mirror-only'){document.body.classList.add('lv');document.title='即時畫面';cmMir.open();
+  document.addEventListener('visibilitychange',()=>document.hidden?cmMir.stop():cmMir.open())}
+let pop=null;
+function popLive(){if(pop&&!pop.closed){pop.focus();return true}
+  pop=window.open(location.href.split('#')[0]+'#mirror-only','cmLive','width=480,height=384');return !!pop}
+q('#sideBtn').addEventListener('click',()=>{if(!popLive())cmMir.open()});q('#sopen').addEventListener('click',()=>{if(!popLive())cmMir.open()});
+document.addEventListener('click',e=>{if(desk.matches&&e.target.closest('.mirrorBtn')&&popLive())e.stopImmediatePropagation()},true);
 function side(){if(!wide.matches)return;
-  q('#sfps').textContent=cmMir.on()?q('#mfps').textContent:'';
   [...spg.children].forEach((n,k)=>{n.style.display=pgs[k].style.display;n.classList.toggle('on',pgs[k].classList.contains('on'))});
   const r=[];const gv=id=>{const g=q(id);return g?g.querySelector('.gv b').textContent+'　'+g.querySelector('.gr').textContent:''};
   r.push(['5 小時',gv('#g5')],['每週',gv('#gw')]);
