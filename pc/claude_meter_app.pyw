@@ -392,7 +392,10 @@ class App:
                 updater.download(info["url"], new, self.cfg.get("gh_token", ""), prog)
                 self.upd["state"] = "installing"
                 (BASE / "flash_selftest.txt").unlink(missing_ok=True)
-                r = subprocess.run([str(new), "--selftest"], cwd=str(BASE), timeout=90, creationflags=cm_no_window())
+                # 開自己的 exe 一定要帶 PYINSTALLER_RESET_ENVIRONMENT：不然新的會借用舊的解壓資料夾（跑到舊的程式），
+                # 舊的結束時也刪不掉那個資料夾，會跳出錯誤視窗卡住不關
+                env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+                r = subprocess.run([str(new), "--selftest"], cwd=str(BASE), timeout=90, creationflags=cm_no_window(), env=env)
                 res = (BASE / "flash_selftest.txt")
                 if r.returncode != 0 or not res.exists() or not res.read_text(encoding="utf-8").startswith("OK"):
                     raise RuntimeError("新的 exe 自我檢查沒通過，先不換（舊的照常用）")
@@ -400,7 +403,7 @@ class App:
                 print(f"[{datetime.now():%H:%M:%S}] App 已換成 {info['ver']}，重新開啟…")
                 self.upd["state"] = "restarting"
                 subprocess.Popen([str(BASE / updater.EXE), "--updated"] + [a for a in sys.argv[1:] if a == "--headless"],
-                                 cwd=str(BASE))
+                                 cwd=str(BASE), env=env)
                 time.sleep(1.5)                               # 讓網頁拿到「重新開啟中」
                 if self.on_quit:
                     self.on_quit()
@@ -922,9 +925,13 @@ def main():
     start_server(app)
     if FROZEN:
         import updater
-        if updated:
-            time.sleep(1)
-        updater.cleanup(BASE)
+        def clean():                             # 舊的可能還在收尾：多試幾次再刪 .old.exe
+            for _ in range(30 if updated else 1):
+                updater.cleanup(BASE)
+                if not (BASE / "ClaudeMeter.old.exe").exists():
+                    return
+                time.sleep(2)
+        threading.Thread(target=clean, daemon=True).start()
     print(f"[{datetime.now():%H:%M:%S}] ClaudeMeter {VERSION} 啟動（資料夾：{BASE}）")
     print(f"[{datetime.now():%H:%M:%S}] 設定頁面：{app.url}")
     if updated:
