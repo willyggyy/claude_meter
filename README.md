@@ -62,6 +62,16 @@
 
 腳位已經編進韌體裡，照表接就能用。
 
+## 用手機看用量、改設定
+
+顯示器連上 WiFi 之後，手機連**同一個 WiFi**就能打開設定網頁：
+
+1. 電腦上打開 App 的設定視窗，最上面「Claude 用量」卡片按 **📱 用手機打開**，用手機相機掃 QR code
+2. 或手機瀏覽器直接打 `http://claude-meter.local`（部分 Android 不支援 `.local`，就用狀態表裡的 IP）
+3. 加到主畫面（iPhone：Safari 分享 → 加入主畫面），之後就像一個 App
+
+最上面是用量圓環（5 小時、每週）和「幾點重設」倒數，下面是全部的設定。右上角 **EN / 中文** 切換語言，會記住你的選擇（第一次打開跟著手機的語言）。
+
 ## 第 6 頁：電腦效能
 
 按鈕換到第 6 頁會看到這台電腦的 CPU、RAM、GPU 使用率和溫度（每 2 秒更新），最下面是 CPU 最近 1.5 分鐘的走勢。
@@ -125,7 +135,7 @@ Windows 桌機的話，直接在那台開 ClaudeMeter.exe 就好。筆電和小�
 claude_meter.ino        空的（程式在 meter.cpp）
 meter.cpp               韌體主程式
 dials.h                 第 1 頁錶盤主題（經典／指針／圓環／像素風／復古 VU／極簡大字）
-web_page.h              設定網頁（跟 pc/settings_page.html 內容相同）
+web_page.h              設定網頁（由 pc/settings_page.html 產生：改完跑 python tests/test_web_page_sync.py --fix）
 pc_stats.h              第 6 頁：電腦效能（解析 S 那一行、畫面）
 fox_sprites.h / fonts_gen.h   內建小橘狐、字型
 firmware_config/User_Setup.h  TFT_eSPI 的腳位設定（自己編譯才需要）

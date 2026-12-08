@@ -1446,6 +1446,7 @@ uint32_t rebootAt = 0;                 // 回應送出去之後才重開機
 String jsonState() {
   static char b[1600];
   uint32_t age = D.have ? (millis() - lastMsg) / 1000 : 0;
+  ResetInfo ri = resetInfo();          // 手機版網頁的「幾點重設」倒數用（剩幾秒，0 = 不知道）
   snprintf(b, sizeof b,
     "{\"bri\":%d,\"sbr\":%d,\"sat\":%d,\"con\":%d,\"gam\":%d,\"blk\":%d,\"zoom\":%d,\"cx\":%d,\"oy\":%d,"
     "\"vsw\":%d,\"vch\":%d,\"wpct\":%d,\"wpg\":%d,\"slp\":%d,\"rot\":%d,\"mode\":%d,\"page\":%d,\"p3\":%d,"
@@ -1454,7 +1455,7 @@ String jsonState() {
     "\"ssid\":\"%s\",\"wifi\":%d,\"ip\":\"%s\",\"ap\":%d,\"apName\":\"%s\","
     "\"rssi\":%d,\"wdrop\":%u,\"wwhy\":%u,\"wup\":%lu,"
     "\"pc\":%d,\"age\":%lu,\"ok\":%d,\"u5\":%.1f,\"uw\":%.1f,\"proj\":\"%s\","
-    "\"np\":%d,\"pgm\":%d,\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"fw\":\"%s %s\"}",
+    "\"np\":%d,\"pgm\":%d,\"fps\":%d,\"heap\":%u,\"fsused\":%u,\"fstotal\":%u,\"ota\":%d,\"l5\":%lu,\"lw\":%lu,\"fw\":\"%s %s\"}",
     S.bri, S.sbr, S.sat, S.con, S.gam, S.black, S.zoom, S.cx, S.oy, S.varOnSwitch, S.varChance, S.worryPct, S.worryPages,
     S.sleepMin, S.rot, S.mode, page, S.p3, S.trans, S.tms, S.gameOver, S.fst, S.fsc, S.wakeSec, S.dial,
     (unsigned long)(esp_timer_get_time() / 1000000ULL), (unsigned)goCount, (unsigned long long)lifeTok, (unsigned)ESP.getMinFreeHeap(), FW_VERSION, trialOn ? 1 : 0,
@@ -1464,7 +1465,7 @@ String jsonState() {
     (unsigned long)(wifiOk() ? (millis() - wifiUpAt) / 1000 : 0), linked(), (unsigned long)age, D.apiOk, D.u5, D.uw,
     D.np ? jsonEsc(D.p[0].name).c_str() : (D.ce > 0 ? "App / Web" : ""),
     nPages(), pageMask(), fps, (unsigned)ESP.getFreeHeap(), fsOk ? (unsigned)LittleFS.usedBytes() : 0, fsOk ? (unsigned)LittleFS.totalBytes() : 0,
-    otaReady(), __DATE__, __TIME__);
+    otaReady(), (unsigned long)ri.left5, (unsigned long)ri.leftW, __DATE__, __TIME__);
   return String(b);
 }
 // 排行榜：{"on":1,"n":4,"s":0,"age":2,"rows":[{"r":1,"name":"Alex","u5":72,"uw":61,"td":3400000,"me":0,"eat":1},...]}
