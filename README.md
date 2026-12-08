@@ -9,7 +9,7 @@
 ## 快速開始（不用裝 Arduino IDE）
 
 1. **照接線表接好**（見下面），用 USB 線把 ESP32 插到電腦。
-2. 到 [Releases](../../releases) 下載 **ClaudeMeter.exe**，雙擊打開。
+2. 到 [Releases](../../releases) 下載 **ClaudeMeter.exe**，雙擊打開。放在哪裡都可以（下載、桌面、隨身碟），不用安裝也不用解壓縮；設定、快取和記錄都存在 `%APPDATA%\ClaudeMeter`，exe 搬家或換新版都不會掉設定。
    第一次開啟如果 Windows 跳出「已保護您的電腦」，按「其他資訊」→「仍要執行」。
 3. 在 App 視窗裡找到 **「更新韌體」**：
    - 序列埠選「自動」（會自己找 CP2102 / CH340 的板子）
@@ -130,7 +130,7 @@ Windows 桌機的話，直接在那台開 ClaudeMeter.exe 就好。筆電和小�
 - Windows 第一次打開可能跳防火牆視窗：按「允許」（私人網路）。
 - **跨網路**：朋友不在同一個網路（例如你在宿舍、他在家）也能比。在卡片打開「跨網路」，大家填**一樣的群組密語**。每 15 秒經過免費的公開 MQTT 中繼站（預設 `broker.emqx.io`，先試 TLS 8883，被擋就改 WebSocket over TLS 8084）交換；內容用密語加密＋驗證，中繼站只看得到亂碼，頻道名稱也是從密語算出來的雜湊。公開中繼站沒有保證一定在線，想更穩可以在 `leaderboard.json` 的 `"broker"` 換成自己架的 MQTT 伺服器（`pc/lb_internet.py`）。
 - 學校、宿舍 WiFi 常擋裝置互連（AP 隔離）：在「手動填 IP」填室友電腦的 IP（卡片最下面有自己的 IP），還是不行就大家連同一支手機的熱點。
-- 只用 `start_meter.bat` 的人：設定在 `pc\leaderboard.json`（`{"on": true, "name": "Willy", "group": "", "sort": "u5", "peers": []}`）。
+- 只用 `start_meter.bat` 的人：設定在 `%APPDATA%\ClaudeMeter\leaderboard.json`（Windows；其他系統在 `pc/` 旁邊）（`{"on": true, "name": "Willy", "group": "", "sort": "u5", "peers": []}`）。
 - 做法是電腦端互相交換再送給顯示器（`L ...` 那一行），所以 USB 模式、WiFi 模式的顯示器都能用；舊韌體收到會直接忽略。
 
 ## 開發者
@@ -148,6 +148,7 @@ firmware_config/User_Setup.h  TFT_eSPI 的腳位設定（自己編譯才需要�
 pc/
   claude_meter_app.pyw  App：系統匣、設定視窗、本機伺服器、更新韌體（OTA／USB 自動選）
   claude_meter.py       背景程式：讀用量、USB / WiFi 連線
+  appdata.py            資料放哪裡：Windows 是 %APPDATA%\ClaudeMeter（舊版 exe 旁邊的設定會自動複製過來）
   leaderboard.py        排行榜：同一個網路的 ClaudeMeter 用 UDP 互相交換用量、排名次
   lb_internet.py        排行榜跨網路：只用內建模組的迷你 MQTT 用戶端（TLS / WebSocket）＋密語加密
   pcstats.py            讀 CPU / RAM / GPU 使用率和溫度（ctypes，不用 psutil）
@@ -193,7 +194,7 @@ App 用 USB 完整燒錄時寫入 bootloader、分割表、程式，並把 otada
 3. 推 tag（例如 `git tag v1.18 && git push origin v1.18`），自動建立 Release，附上 `ClaudeMeter.exe`、`claude_meter_vX.bin`、`claude_meter_vX_full.bin`
 4. 大家的 App 會在 12 小時內在「App 更新」看到新版（比的是 tag 名稱和 App 的 `VERSION`，所以 tag 要跟 `VERSION` 一樣）
 
-> App 的「GitHub 最新版」和「App 更新」用的是不登入的 GitHub API，所以**存放庫要公開**別人才下載得到。存放庫是私人的時候，韌體用「內附」或「選擇檔案」；App 更新可以在 `pc\app_settings.json` 加 `"gh_token": "..."`（GitHub 的 fine-grained token，只給這個存放庫的 Contents 讀取權限）。要改成別的存放庫：在 `pc\app_settings.json` 加 `"fw_repo": "帳號/存放庫"`。
+> App 的「GitHub 最新版」和「App 更新」用的是不登入的 GitHub API，所以**存放庫要公開**別人才下載得到。存放庫是私人的時候，韌體用「內附」或「選擇檔案」；App 更新可以在 `%APPDATA%\ClaudeMeter\app_settings.json` 加 `"gh_token": "..."`（GitHub 的 fine-grained token，只給這個存放庫的 Contents 讀取權限）。要改成別的存放庫：在 `%APPDATA%\ClaudeMeter\app_settings.json` 加 `"fw_repo": "帳號/存放庫"`。
 
 ### 測試
 

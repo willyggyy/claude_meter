@@ -11,4 +11,6 @@ echo   panel_gamma  面板內建 Gamma 曲線：0 = 預設，1~4 輪流試試看
 echo   pure_black   true = 背景純黑（對比最好），false = 原本的深灰
 echo   page3_layout 第 3 頁版面："original"、"A"、"B"、"C1"、"C2"
 echo.
-start "" notepad "%~dp0display.json"
+set "CFG=%APPDATA%\ClaudeMeter\display.json"
+if not exist "%CFG%" set "CFG=%~dp0display.json"
+start "" notepad "%CFG%"

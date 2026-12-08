@@ -51,6 +51,8 @@ jobs:
         run: python tests/test_pcstats.py
       - name: App 自己更新（假的 GitHub 伺服器）
         run: python tests/test_updater.py
+      - name: 設定放 APPDATA、舊設定自動搬家
+        run: python tests/test_appdata.py
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
@@ -102,6 +104,9 @@ jobs:
           if (-not $ok) { Write-Host "exe 沒有回應"; exit 1 }
           Write-Host "App $($s.ver)，內附韌體 $($f.bundled.ver)"
           if ($f.bundled.ver -ne $s.ver) { exit 1 }
+          $left = @("app_settings.json", "usage_cache.json", "meter_log.txt", "lifetime.json", "webview_data") | Where-Object { Test-Path "dist\$_" }
+          if ($left) { Write-Host "exe 旁邊不應該有資料檔：$left"; exit 1 }
+          if (-not (Test-Path "$env:APPDATA\ClaudeMeter\meter_log.txt")) { Write-Host "APPDATA 裡沒有記錄檔"; exit 1 }
       - name: App 自己更新：用剛打包的 exe 跑完整流程（下載、換檔、重開）
         run: python ../tests/test_updater_e2e.py dist/ClaudeMeter.exe
       - uses: actions/upload-artifact@v4
