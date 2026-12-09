@@ -27,15 +27,17 @@ assert (cdir / "settings.json.claudemeter.bak").exists()
 assert SL.ensure(cdir, True, log=lambda m: None) == "on"           # 再叫一次不會怎樣
 
 # 2. 腳本真的能把 stdin 存成 statusline.json（Linux 用 sh 版）
-payload = {"rate_limits": {"five_hour": {"used_percentage": 35.4, "resets_at": 1796763600},
-                           "seven_day": {"used_percentage": 68, "resets_at": 1797163200}}}
+# 重設時間要在未來：寫死的時間過了以後，主程式會把那一格當成「已重設」歸零
+NOW = int(time.time())
+payload = {"rate_limits": {"five_hour": {"used_percentage": 35.4, "resets_at": NOW + 3 * 3600},
+                           "seven_day": {"used_percentage": 68, "resets_at": NOW + 5 * 86400}}}
 r = subprocess.run(cfg["statusLine"]["command"], shell=True, input=json.dumps(payload).encode(), capture_output=True)
 print("狀態列輸出：", r.stdout.decode("utf-8", "replace").strip(), r.stderr.decode("utf-8", "replace").strip()[:300])
 assert r.returncode == 0
 if os.name == "nt":
     assert r.stdout.decode().strip() == "5h 35% | 7d 68%", r.stdout
 u = SL.read()
-assert u and u["u5"] == 35.4 and u["r5"] == 1796763600 and u["uw"] == 68 and u["src"] == "statusline", u
+assert u and u["u5"] == 35.4 and u["r5"] == NOW + 3 * 3600 and u["uw"] == 68 and u["src"] == "statusline", u
 assert abs(u["at"] - time.time()) < 5
 
 # 3. 沒有 rate_limits（API key 登入、還沒收到回應）→ None
