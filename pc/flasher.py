@@ -9,6 +9,7 @@
   * 只有程式的 .bin（claude_meter_vX.bin / claude_meter.ino.bin）：會配上內附的 bootloader 和分割表
 燒錄時預設保留 NVS（WiFi、亮度…設定）；勾「全部清除」才整顆清掉。
 """
+import hashlib
 import json
 import os
 import re
@@ -164,10 +165,15 @@ def latest_release(repo, timeout=15):
         next((a for a in assets if a["name"].lower().startswith("claude_meter")), None)
     if not pick:
         raise RuntimeError(f"{j.get('tag_name', '最新版')} 裡沒有 .bin 檔")
-    return j.get("tag_name", ""), pick["name"], pick["browser_download_url"]
+    d = str(pick.get("digest") or "")
+    sha = d[7:].lower() if re.fullmatch(r"sha256:[0-9a-fA-F]{64}", d) else ""
+    return j.get("tag_name", ""), pick["name"], pick["browser_download_url"], sha
 
 
-def download(url, dst, progress=None, timeout=60):
+def download(url, dst, progress=None, timeout=60, sha256=""):
+    """只從 GitHub 下載；sha256（GitHub 給的雜湊）有的話一定要對得上"""
+    if not url.startswith("https://github.com/"):
+        raise RuntimeError("下載網址不是 GitHub，不下載")
     req = urllib.request.Request(url, headers={"User-Agent": "ClaudeMeter", "Accept": "application/octet-stream"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         total = int(r.headers.get("Content-Length") or 0)
@@ -179,6 +185,8 @@ def download(url, dst, progress=None, timeout=60):
             buf += b
             if progress:
                 progress(len(buf), total)
+    if sha256 and hashlib.sha256(buf).hexdigest() != sha256:
+        raise RuntimeError("下載到的韌體跟 GitHub 上的不一樣（SHA-256 不符），不燒錄")
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     Path(dst).write_bytes(bytes(buf))
     return bytes(buf)

@@ -14,6 +14,7 @@ App 每 2 秒看一下檔案有沒有更新。Claude Code 有在跑的時候數�
 """
 import json
 import os
+import shlex
 import time
 from pathlib import Path
 
@@ -57,7 +58,7 @@ def _script():
     p = appdata.DATA / (TAG + ".sh")
     p.write_text(SH, encoding="utf-8")
     p.chmod(0o755)
-    return f'sh "{p}"'
+    return "sh " + shlex.quote(str(p))      # 路徑有特殊字元也不會被 shell 當成指令
 
 
 def _ours(sl):
@@ -117,10 +118,14 @@ def read(path=None):
     except (OSError, ValueError):
         return None
     r = d.get("rate_limits") if isinstance(d, dict) else None
-    five = (r or {}).get("five_hour") or {}
-    week = (r or {}).get("seven_day") or {}
+    r = r if isinstance(r, dict) else {}
+    five, week = r.get("five_hour"), r.get("seven_day")
+    five, week = (five if isinstance(five, dict) else {}), (week if isinstance(week, dict) else {})
     if "used_percentage" not in five and "used_percentage" not in week:
         return None
-    return {"u5": float(five.get("used_percentage") or 0), "r5": int(five.get("resets_at") or 0),
-            "uw": float(week.get("used_percentage") or 0), "rw": int(week.get("resets_at") or 0),
-            "at": int(min(mt, time.time())), "src": "statusline"}
+    try:
+        return {"u5": float(five.get("used_percentage") or 0), "r5": int(five.get("resets_at") or 0),
+                "uw": float(week.get("used_percentage") or 0), "rw": int(week.get("resets_at") or 0),
+                "at": int(min(mt, time.time())), "src": "statusline"}
+    except (TypeError, ValueError, AttributeError):
+        return None

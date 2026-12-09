@@ -1,4 +1,5 @@
 """App 自己更新（pc/updater.py）：用假的 GitHub 伺服器測查版本、下載（私人 repo 轉址不能帶 token）、換檔"""
+import hashlib
 import json
 import os
 import sys
@@ -25,6 +26,7 @@ class H(BaseHTTPRequestHandler):
             body = json.dumps({"tag_name": "v9.1", "html_url": base + "/rel", "body": "notes", "assets": [
                 {"name": "claude_meter_v9.1_full.bin", "url": base + "/x", "browser_download_url": base + "/x"},
                 {"name": "ClaudeMeter.exe", "size": len(EXE_BYTES), "url": base + "/api/asset/1",
+                 "digest": "sha256:" + hashlib.sha256(EXE_BYTES).hexdigest(),
                  "browser_download_url": base + "/dl/ClaudeMeter.exe"}]}).encode()
             return self._send(200, body, "application/json")
         if self.path == "/repos/me/empty/releases/latest":
@@ -88,6 +90,20 @@ def main():
             raise AssertionError("不是 exe 應該要丟錯")
         except RuntimeError:
             assert not (d / "bad.exe").exists() and not (d / "bad.part").exists()
+        # GitHub 給的 SHA-256：對得上才留；對不上要丟錯、不留檔案
+        assert r["sha256"] == hashlib.sha256(EXE_BYTES).hexdigest(), r
+        U.download(r["url"], d / "h.exe", sha256=r["sha256"])
+        try:
+            U.download(r["url"], d / "h2.exe", sha256="0" * 64)
+            raise AssertionError("雜湊不符應該要丟錯")
+        except RuntimeError:
+            assert not (d / "h2.exe").exists() and not (d / "h2.part").exists()
+        # 不是 GitHub（也不是設定的 API）的網址：不下載
+        try:
+            U.download("https://evil.example/ClaudeMeter.exe", d / "e.exe")
+            raise AssertionError("不是 GitHub 的網址應該要丟錯")
+        except RuntimeError:
+            pass
         # 換檔：舊的變 .old.exe，新的變 ClaudeMeter.exe；cleanup 刪掉 .old
         (d / "ClaudeMeter.exe").write_bytes(b"MZold")
         U.swap(d, new)
@@ -96,7 +112,7 @@ def main():
         U.cleanup(d)
         assert not (d / "ClaudeMeter.old.exe").exists() and (d / "ClaudeMeter.exe").exists()
     srv.shutdown()
-    print("OK：App 更新（查版本、下載、私人 repo token、換檔）")
+    print("OK：App 更新（查版本、下載、雜湊、私人 repo token、換檔）")
 
 
 if __name__ == "__main__":

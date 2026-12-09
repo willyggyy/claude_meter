@@ -31,7 +31,7 @@
 #include <esp_ota_ops.h>
 #include <esp_timer.h>
 #include "fonts_gen.h"
-#define FW_VERSION "v1.24"   // 小更新 +1；大改版才進 v2
+#define FW_VERSION "v1.25"   // 小更新 +1；大改版才進 v2
 // App 的「第一次燒錄」從 .bin 裡找這串字來認版本（開機時也會印出來，所以不會被編譯器拿掉）
 static const char FW_TAG[] = "CLAUDEMETER_FW=" FW_VERSION;
 
@@ -1690,26 +1690,48 @@ uint8_t *screenGrab(size_t &len) {
 // ---------------- WiFi：設定網頁 ----------------
 Params webParams() { Params p; for (int i = 0; i < web.args(); i++) p.push_back({web.argName(i), web.arg(i)}); return p; }
 void sendJson(int code, const String &j) { web.sendHeader("Cache-Control", "no-store"); web.send(code, "application/json", j); }
+// 防別的網站借你的瀏覽器操作顯示器（CSRF）、DNS rebinding：
+// 網址只能是 IP、claude-meter 或 claude-meter.local；POST 若帶 Origin，要跟網址同一台
+bool hostOk(const String &h) {
+  int c = h.lastIndexOf(':');
+  String n = c > 0 ? h.substring(0, c) : h;
+  n.toLowerCase();
+  if (n == HOSTNAME || n == String(HOSTNAME) + ".local") return true;
+  if (!n.length()) return false;
+  for (char ch : n) if (!isdigit((unsigned char)ch) && ch != '.') return false;
+  return true;
+}
+bool reqOk() {
+  String h = web.hostHeader();
+  if (!hostOk(h)) return false;
+  if (web.method() != HTTP_POST || !web.hasHeader("Origin")) return true;
+  String o = web.header("Origin");
+  int i = o.indexOf("://");
+  return i > 0 && o.substring(i + 3).equalsIgnoreCase(h);
+}
+#define GUARD if (!reqOk()) { sendJson(403, errJson("forbidden")); return; }
 void setupWeb() {
+  static const char *hdrs[] = {"Origin"};
+  web.collectHeaders(hdrs, 1);
   web.on("/", HTTP_GET, [] { web.send_P(200, "text/html; charset=utf-8", WEB_PAGE); });
-  web.on("/api/state", HTTP_GET, [] { sendJson(200, jsonState()); });
-  web.on("/api/set", HTTP_POST, [] { sendJson(200, apiSet(webParams())); });
-  web.on("/api/scan", HTTP_GET, [] { sendJson(200, jsonScan()); });
-  web.on("/api/wifi", HTTP_POST, [] { sendJson(200, apiWifi(webParams())); });
-  web.on("/api/clips", HTTP_GET, [] { sendJson(200, jsonClips()); });
-  web.on("/api/lb", HTTP_GET, [] { sendJson(200, jsonLb()); });
-  web.on("/api/clip/del", HTTP_POST, [] { sendJson(200, apiClipDel(webParams())); });
-  web.on("/api/clip", HTTP_POST, [] { if (upOk) sendJson(200, jsonClips()); else sendJson(400, errJson(upErr)); }, [] {
+  web.on("/api/state", HTTP_GET, [] { GUARD sendJson(200, jsonState()); });
+  web.on("/api/set", HTTP_POST, [] { GUARD sendJson(200, apiSet(webParams())); });
+  web.on("/api/scan", HTTP_GET, [] { GUARD sendJson(200, jsonScan()); });
+  web.on("/api/wifi", HTTP_POST, [] { GUARD sendJson(200, apiWifi(webParams())); });
+  web.on("/api/clips", HTTP_GET, [] { GUARD sendJson(200, jsonClips()); });
+  web.on("/api/lb", HTTP_GET, [] { GUARD sendJson(200, jsonLb()); });
+  web.on("/api/clip/del", HTTP_POST, [] { GUARD sendJson(200, apiClipDel(webParams())); });
+  web.on("/api/clip", HTTP_POST, [] { GUARD if (upOk) sendJson(200, jsonClips()); else sendJson(400, errJson(upErr)); }, [] {
     HTTPUpload &u = web.upload();                        // multipart，檔名 = 欄位名稱，例如 work_2.cms
-    if (u.status == UPLOAD_FILE_START) clipBegin(u.filename, web.arg("trial") == "1");
+    if (u.status == UPLOAD_FILE_START) { if (reqOk()) clipBegin(u.filename, web.arg("trial") == "1"); else { upOk = false; upErr = "forbidden"; } }
     else if (u.status == UPLOAD_FILE_WRITE) clipWrite(u.buf, u.currentSize);
     else if (u.status == UPLOAD_FILE_END) clipEnd();
     else if (u.status == UPLOAD_FILE_ABORTED) clipAbort();
   });
   web.serveStatic("/m/", LittleFS, "/m/", "no-cache");
-  web.on("/api/gameover", HTTP_POST, [] { triggerGameOver(1, false); sendJson(200, "{\"ok\":1}"); });
-  web.on("/api/trial", HTTP_POST, [] { sendJson(200, apiTrial(webParams())); });
-  web.on("/api/screen", HTTP_GET, [] {
+  web.on("/api/gameover", HTTP_POST, [] { GUARD triggerGameOver(1, false); sendJson(200, "{\"ok\":1}"); });
+  web.on("/api/trial", HTTP_POST, [] { GUARD sendJson(200, apiTrial(webParams())); });
+  web.on("/api/screen", HTTP_GET, [] { GUARD
     size_t n;
     uint8_t *b = screenGrab(n);
     if (!b) { sendJson(503, errJson("記憶體不夠")); return; }
@@ -1717,17 +1739,17 @@ void setupWeb() {
     web.send_P(200, "application/octet-stream", (const char *)b, n);
     free(b);
   });
-  web.on("/update", HTTP_POST, [] {
+  web.on("/update", HTTP_POST, [] { GUARD
     web.sendHeader("Connection", "close");
     if (otaOk && !Update.hasError()) sendJson(200, "{\"ok\":1}"); else sendJson(400, errJson(otaErr));
   }, [] {
     HTTPUpload &u = web.upload();
-    if (u.status == UPLOAD_FILE_START) otaBegin(web.hasArg("size") ? (size_t)web.arg("size").toInt() : 0);
+    if (u.status == UPLOAD_FILE_START) { if (reqOk()) otaBegin(web.hasArg("size") ? (size_t)web.arg("size").toInt() : 0); else { otaOk = false; otaErr = "forbidden"; } }
     else if (u.status == UPLOAD_FILE_WRITE) otaWrite(u.buf, u.currentSize);
     else if (u.status == UPLOAD_FILE_END) otaEnd();
     else if (u.status == UPLOAD_FILE_ABORTED) otaAbort();
   });
-  web.on("/api/reboot", HTTP_POST, [] { sendJson(200, "{\"ok\":1}"); rebootAt = millis() + 300; });
+  web.on("/api/reboot", HTTP_POST, [] { GUARD sendJson(200, "{\"ok\":1}"); rebootAt = millis() + 300; });
   web.onNotFound([] {                                        // 熱點模式：任何網址都導到設定頁
     if (apOn) { web.sendHeader("Location", "http://192.168.4.1/", true); web.send(302, "text/plain", ""); }
     else web.send(404, "text/plain", "not found");
@@ -1877,8 +1899,13 @@ void loadSettings() {
     S.sbr = prefs.getShort("sbr", S.sbr);
     S.rot = prefs.getUChar("rot", S.rot);
   }
-  if (strlen(S.apPass) != 8) {                  // 第一次開機：產生 8 位數的設定熱點密碼
-    snprintf(S.apPass, sizeof S.apPass, "%08lu", (unsigned long)(esp_random() % 100000000UL));
+  // 設定熱點密碼：8 個英數字（去掉 0 o 1 l i 這種容易看錯的）。舊版的 8 位純數字太好猜（幾分鐘就能暴力破解），換掉
+  bool weak = strlen(S.apPass) != 8;
+  if (!weak) { weak = true; for (int i = 0; i < 8; i++) if (!isdigit((unsigned char)S.apPass[i])) weak = false; }
+  if (weak) {
+    static const char A[] = "abcdefghjkmnpqrstuvwxyz23456789";
+    for (int i = 0; i < 8; i++) S.apPass[i] = A[esp_random() % (sizeof A - 1)];
+    S.apPass[8] = 0;
   }
   saveSettings();
 }

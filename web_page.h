@@ -890,7 +890,7 @@ function render(s){
   $('#vchBox').style.display=s.vsw?'none':'';
   $('#otaWarn').style.display=s.ota?'none':'';$('#mdfps').textContent=s.fps?T('顯示器')+' '+s.fps+' fps':'';
   const pc=s.pc?'已連線':(s.age?'離線（'+s.age+' 秒前）':'還沒連過');
-  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+s.ip+'）<br><small>'+sig(s)+'</small>':(s.ap?'設定熱點 '+esc(s.apName):sig(s)),'電腦',pc,
+  $('#stat').innerHTML=['WiFi',s.wifi?esc(s.ssid)+'（'+esc(s.ip)+'）<br><small>'+sig(s)+'</small>':(s.ap?'設定熱點 '+esc(s.apName):sig(s)),'電腦',pc,
     '用量',s.ok?'5 小時 '+s.u5.toFixed(0)+'%　每週 '+s.uw.toFixed(0)+'%':'—',
     '累計 token',s.lt?big(s.lt):'—（電腦端還沒送）','GAME OVER',(s.goc||0)+' 次',
     '運行時間',dur(s.up||0),'記憶體','剩 '+kb(s.heap)+'（最低 '+kb(s.mheap||0)+'）','韌體',esc(s.ver||'')+'　'+esc(s.fw)].map(t=>'<span>'+t+'</span>').join('');
