@@ -108,6 +108,17 @@ m3_d     = 3.4;
 m3_head  = 6.2;
 pilot_d  = 2.6;
 
+// ---------------- 外觀細節 ----------------
+seam_on  = true;    // 側面／頂／底一圈分模線
+seam_y   = D - 5;   // 分模線位置（離背面 5 mm）
+seam_w   = 0.6;
+seam_d   = 0.4;
+btn_seat = [13, 0.5];   // 按鈕外圈沉台：直徑、深度
+usb_pocket = 0.6;       // Type-C 孔外圍的淺凹槽深度（0 = 不要）
+logo_on  = true;        // 背蓋上方的小字
+logo_txt = "claude meter";
+vent_ch  = 0.5;         // 散熱槽外緣倒角
+
 // ---------------- 散熱 ----------------
 vent_bottom = true;   // 底部進氣
 vent_back   = true;   // 背蓋出氣
@@ -207,16 +218,31 @@ module body() {
         // Type-C 孔（左側），外緣 0.6 倒角
         uw = usb_plug[0] + 2*usb_clr; uh = usb_plug[1] + 2*usb_clr;
         translate([-W/2 - 1, usb_y, esp_z]) rotate([0, 90, 0]) linear_extrude(wall + 4) rrect(uw, uh, uh/2 - 0.4);
+        // 孔外圍一圈淺凹槽（凹槽邊 45°），孔口再倒 0.5
+        if (usb_pocket > 0) hull() {
+            translate([-W/2 - 1, usb_y, esp_z]) rotate([0, 90, 0]) linear_extrude(eps) offset(delta = 3.2 + 1 + usb_pocket) rrect(uw, uh, uh/2 - 0.4);
+            translate([-W/2 - 1, usb_y, esp_z]) rotate([0, 90, 0]) linear_extrude(1 + usb_pocket) offset(delta = 3.2) rrect(uw, uh, uh/2 - 0.4);
+        }
         hull() {
-            translate([-W/2 - eps, usb_y, esp_z]) rotate([0, 90, 0]) linear_extrude(eps) offset(delta = 0.6) rrect(uw, uh, uh/2 - 0.4);
-            translate([-W/2 + 0.6, usb_y, esp_z]) rotate([0, 90, 0]) linear_extrude(eps) rrect(uw, uh, uh/2 - 0.4);
+            translate([-W/2 + usb_pocket - 0.5, usb_y, esp_z]) rotate([0, 90, 0]) linear_extrude(eps) offset(delta = 1.0) rrect(uw, uh, uh/2 - 0.4);
+            translate([-W/2 + usb_pocket + 0.5, usb_y, esp_z]) rotate([0, 90, 0]) linear_extrude(eps) rrect(uw, uh, uh/2 - 0.4);
         }
         // 頂部按鈕孔＋外緣倒角
         translate([0, btn_y, Hin - 1]) cylinder(d = btn_d + 2*btn_clr, h = wall + 2);
-        translate([0, btn_y, H - 0.6]) cylinder(d1 = btn_d + 2*btn_clr, d2 = btn_d + 2*btn_clr + 1.4, h = 0.6 + eps);
+        translate([0, btn_y, H - btn_seat[1]]) cylinder(d = btn_seat[0], h = 1);
+        translate([0, btn_y, H - btn_seat[1]]) cylinder(d1 = btn_seat[0], d2 = btn_seat[0] + 2*(btn_seat[1] + 0.6), h = btn_seat[1] + 0.6);
+        translate([0, btn_y, H - btn_seat[1] - 0.4]) cylinder(d1 = btn_d + 2*btn_clr, d2 = btn_d + 2*btn_clr + 1.2, h = 0.6);
+        // 分模線
+        if (seam_on) along_y(seam_y - seam_w/2, seam_y + seam_w/2) difference() {
+            square([W + 10, 3*H], center = true);
+            translate([0, H/2]) offset(delta = -seam_d) rrect(W, H, R, $fn = 64);
+        }
         // 底部進氣槽
         if (vent_bottom) for (i = [-3 : 3])
-            translate([i*4, 22, -1]) linear_extrude(wall + 2) rrect(1.8, 14, 0.89);
+            translate([i*4, 22, -1]) {
+                linear_extrude(wall + 2) rrect(1.8, 14, 0.89);
+                hull() { linear_extrude(eps) offset(delta = 1 + vent_ch) rrect(1.8, 14, 0.89); translate([0, 0, 1 + vent_ch]) linear_extrude(eps) rrect(1.8, 14, 0.89); }
+            }
         // 腳墊凹位＋底部螺絲（沉頭）
         for (f = feet) translate([f[0], f[1], -eps]) cylinder(d = foot_d, h = foot_rec);
         for (sx = [-1, 1]) translate([sx*scr_x, scr_y, 0]) {
@@ -284,7 +310,13 @@ module back() {
         translate([(hdr_n - 1)*pitch/2 + pitch/2 + 1.2 + 1.0, hdr_z, -eps]) linear_extrude(0.5)
             polygon([[2.4, 1.5], [2.4, -1.5], [0, 0]]);
         // 出氣槽
-        if (vent_back) for (i = [-6 : 6]) translate([i*4, 39, -1]) linear_extrude(bt + 2) rrect(1.8, 8, 0.89);
+        if (vent_back) for (i = [-6 : 6]) translate([i*4, 39, -1]) {
+            linear_extrude(bt + 2) rrect(1.8, 8, 0.89);
+            hull() { linear_extrude(eps) offset(delta = 1 + vent_ch) rrect(1.8, 8, 0.89); translate([0, 0, 1 + vent_ch]) linear_extrude(eps) rrect(1.8, 8, 0.89); }
+        }
+        // 背蓋上方小字（從背面看是正的）
+        if (logo_on) translate([0, 49.2, -eps]) linear_extrude(0.4) mirror([1, 0, 0])
+            text(logo_txt, size = 2.6, font = "Liberation Sans", halign = "center", valign = "center", spacing = 1.15);
     }
 }
 
