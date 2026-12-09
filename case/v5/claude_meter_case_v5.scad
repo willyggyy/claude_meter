@@ -118,6 +118,9 @@ usb_pocket = 0.6;       // Type-C 孔外圍的淺凹槽深度（0 = 不要）
 logo_on  = true;        // 背蓋上方的小字
 logo_txt = "claude meter";
 vent_ch  = 0.5;         // 散熱槽外緣倒角
+btn_dish = 0.4;         // 按鈕頂面內凹深度（指腹貼合）；0 = 平面
+pry_on   = true;        // 背面下緣中間一個小缺口，拆背蓋時插指甲或硬幣
+bottom_txt = "claude meter  v5";   // 底部刻字；"" = 不要
 
 // ---------------- 散熱 ----------------
 vent_bottom = true;   // 底部進氣
@@ -243,6 +246,11 @@ module body() {
                 linear_extrude(wall + 2) rrect(1.8, 14, 0.89);
                 hull() { linear_extrude(eps) offset(delta = 1 + vent_ch) rrect(1.8, 14, 0.89); translate([0, 0, 1 + vent_ch]) linear_extrude(eps) rrect(1.8, 14, 0.89); }
             }
+        // 拆背蓋用的小缺口（只看得到背面下緣中間一小段）
+        if (pry_on) translate([-5, D - 1.4, wall - 0.9]) cube([10, 3, 1.2]);
+        // 底部刻字（把機器往後躺就是正的）
+        if (len(bottom_txt) > 0) translate([0, 33, -1]) linear_extrude(1 + 0.4) mirror([0, 1, 0])
+            text(bottom_txt, size = 2.2, font = "Liberation Sans", halign = "center", valign = "center", spacing = 1.15);
         // 腳墊凹位＋底部螺絲（沉頭）
         for (f = feet) translate([f[0], f[1], -eps]) cylinder(d = foot_d, h = foot_rec);
         for (sx = [-1, 1]) translate([sx*scr_x, scr_y, 0]) {
@@ -325,7 +333,15 @@ module button() {
     stem = wall + btn_up;
     cylinder(d = btn_fl[0], h = btn_fl[1]);
     translate([0, 0, btn_fl[1] - eps]) cylinder(d = btn_d, h = stem - 0.6);
-    translate([0, 0, btn_fl[1] + stem - 0.6 - eps]) cylinder(d1 = btn_d, d2 = btn_d - 1.2, h = 0.6);
+    top = btn_fl[1] + stem;
+    difference() {
+        translate([0, 0, top - 0.6 - eps]) cylinder(d1 = btn_d, d2 = btn_d - 1.2, h = 0.6);
+        if (btn_dish > 0) {
+            c = btn_d - 1.6;                                   // 內凹直徑
+            r = (c*c/4 + btn_dish*btn_dish) / (2*btn_dish);
+            translate([0, 0, top - btn_dish + r]) sphere(r = r, $fn = 96);
+        }
+    }
 }
 
 // ---------------- 零件示意（只在預覽出現）----------------
